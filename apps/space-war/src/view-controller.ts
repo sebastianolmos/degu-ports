@@ -4,15 +4,20 @@ import {
   createTimeStepper,
   type Camera2d,
   type CameraPose2d,
+  type CanvasMetrics,
   type ColliderOverlay2d,
   type InputEvent,
+  type InputPoint,
   type PixelRect,
   type Sprite2d,
   type SpriteGroup2d,
   type SpriteImageId,
   type TimeStepper,
   type TouchInput,
+  type TouchInputEvent,
   type Transform2d,
+  type VirtualGamepadConfig,
+  type VirtualGamepadState,
 } from "@degu-gfx/core";
 import {
   loadSpriteSheetBytes,
@@ -48,14 +53,15 @@ import {
   updateWinAnimation,
   type EndgameState,
 } from "./endgame.ts";
+import { NEUTRAL_GAMEPAD_STATE, SPACE_WAR_GAMEPAD_CONFIG } from "./gamepad.ts";
 import {
   HEART_COUNT_INITIAL,
   NEUTRAL_PLAYER_INPUT,
   buildHeartSprites,
   buildPlayerBulletSprites,
   buildPlayerSprites,
+  combinePlayerInput,
   createPlayerState,
-  derivePlayerInput,
   enterPlayerVictoryState,
   updatePlayer,
   updatePlayerBullets,
@@ -74,6 +80,9 @@ export interface ManagedView {
   releaseSpriteImage(image: SpriteImageId): void;
   setSpriteGroups(groups: readonly SpriteGroup2d[]): void;
   setColliderOverlays2d(worldToClip: Transform2d, overlays: readonly ColliderOverlay2d[]): void;
+  setVirtualGamepad(config: VirtualGamepadConfig | null): void;
+  setVirtualGamepadVisible(visible: boolean): void;
+  updateVirtualGamepad(changes: readonly TouchInputEvent[]): VirtualGamepadState;
   dispose(): void;
 }
 
@@ -92,6 +101,7 @@ export interface ControllerState {
   readonly paused: boolean;
   readonly pauseReason: PauseReason | null;
   readonly showHitboxes: boolean;
+  readonly touchControlsVisible: boolean;
   readonly configuredEnemyCount: number;
   readonly remainingEnemies: number;
   readonly playerHealth: number;
@@ -120,6 +130,7 @@ export interface SpaceWarControllerOptions {
   readonly createInput?: CreateInputFn;
   readonly loadSheetBytes?: LoadSheetBytesFn;
   readonly enemyCount?: number;
+  readonly initialTouchControlsVisible?: boolean;
   readonly random?: RandomSource;
   readonly scheduleFrame?: ScheduleFrameFn;
   readonly cancelFrame?: CancelFrameFn;
@@ -131,11 +142,16 @@ export interface SpaceWarController {
   init(): Promise<void>;
   resize(width: number, height: number): void;
   pushInput(event: InputEvent): boolean;
+  pushTouch(event: TouchInputEvent): boolean;
   resetPointer(): boolean;
+  resetTouches(): boolean;
+  canvasPosition(client: InputPoint, metrics: CanvasMetrics): InputPoint | undefined;
   setPaused(paused: boolean, reason?: PauseReason): void;
   togglePause(): void;
   setShowHitboxes(visible: boolean): void;
   toggleHitboxes(): void;
+  setTouchControlsVisible(visible: boolean): void;
+  toggleTouchControls(): void;
   setEnemyCount(value: string | number): boolean;
   restart(): boolean;
   resetClock(): void;
@@ -196,6 +212,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     createInput: makeInput = () => createInput(),
     loadSheetBytes = (signal) => loadSpriteSheetBytes(signal),
     enemyCount = DEFAULT_ENEMY_COUNT,
+    initialTouchControlsVisible = false,
     random = createDefaultRandomSource(),
     scheduleFrame = defaultScheduleFrame,
     cancelFrame = defaultCancelFrame,
@@ -215,7 +232,10 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
   let pendingInit: Promise<void> | undefined;
   let frameHandle: number | undefined;
   let previousTimestampMs: number | null = null;
+  let currentHeldKeys: readonly string[] = [];
+  let currentGamepad: VirtualGamepadState = NEUTRAL_GAMEPAD_STATE;
   let currentInput: PlayerInputSnapshot = NEUTRAL_PLAYER_INPUT;
+  let touchControlsVisible = Boolean(initialTouchControlsVisible);
   let configuredEnemyCount = parseEnemyCount(enemyCount) ?? DEFAULT_ENEMY_COUNT;
   let generation = 0;
 
@@ -225,6 +245,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     paused: false,
     pauseReason: null,
     showHitboxes: false,
+    touchControlsVisible,
     configuredEnemyCount,
     remainingEnemies: 0,
     playerHealth: HEART_COUNT_INITIAL,
@@ -257,12 +278,29 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     }
   }
 
+  function syncGamepadAndInput(nextHeldKeys?: readonly string[]): void {
+    if (nextHeldKeys !== undefined) {
+      currentHeldKeys = nextHeldKeys;
+    }
+    if (activeInput && activeView) {
+      const touchFrame = activeInput.readTouches();
+      currentGamepad = activeView.updateVirtualGamepad(touchFrame.changes);
+    } else {
+      currentGamepad = NEUTRAL_GAMEPAD_STATE;
+    }
+    currentInput = combinePlayerInput(currentHeldKeys, currentGamepad, touchControlsVisible);
+  }
+
   function clearHeldInput(): void {
+    currentHeldKeys = [];
+    currentGamepad = NEUTRAL_GAMEPAD_STATE;
     currentInput = NEUTRAL_PLAYER_INPUT;
     if (!activeInput) return;
     try {
       activeInput.push({ type: "cancel" });
       activeInput.read();
+      const touchFrame = activeInput.readTouches();
+      activeView?.updateVirtualGamepad(touchFrame.changes);
     } catch {
       // Ignore cancel after disposal.
     }
@@ -277,6 +315,11 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     safeDispose(input);
     safeDispose(timeStepper);
     if (!view) return;
+    try {
+      view.setVirtualGamepad(null);
+    } catch {
+      // Best-effort clear before disposal.
+    }
     try {
       view.setColliderOverlays2d(IDENTITY_TRANSFORM, []);
     } catch {
@@ -308,6 +351,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     activeEnemies = undefined;
     activePlayer = undefined;
     activeEndgame = undefined;
+    currentHeldKeys = [];
+    currentGamepad = NEUTRAL_GAMEPAD_STATE;
     currentInput = NEUTRAL_PLAYER_INPUT;
     teardownResources(viewToClose, imagesToRelease, timeStepperToClose, inputToClose);
   }
@@ -322,6 +367,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       paused: false,
       pauseReason: null,
       showHitboxes: state.showHitboxes,
+      touchControlsVisible,
       configuredEnemyCount,
       remainingEnemies: 0,
       playerHealth: 0,
@@ -495,6 +541,63 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     setShowHitboxes(!state.showHitboxes);
   }
 
+  function setTouchControlsVisible(visible: boolean): void {
+    if (touchControlsVisible === visible && state.touchControlsVisible === visible) return;
+    touchControlsVisible = visible;
+
+    if (activeView && activeInput) {
+      try {
+        activeView.setVirtualGamepadVisible(visible);
+        if (!visible) {
+          activeInput.resetTouches();
+        }
+        syncGamepadAndInput();
+      } catch (cause) {
+        failActive(cause);
+        return;
+      }
+    } else if (!visible) {
+      currentGamepad = NEUTRAL_GAMEPAD_STATE;
+      currentInput = combinePlayerInput(currentHeldKeys, NEUTRAL_GAMEPAD_STATE, false);
+    }
+
+    emit({
+      ...state,
+      touchControlsVisible: visible,
+    });
+
+    if (
+      state.status === "ready" &&
+      activeView &&
+      activeCamera &&
+      activeImages &&
+      activeBackground &&
+      activeEnemies &&
+      activePlayer &&
+      activeEndgame
+    ) {
+      try {
+        drawSceneWithCamera(
+          activeView,
+          activeCamera,
+          activeImages,
+          activeBackground,
+          activeEnemies,
+          activePlayer,
+          activeEndgame,
+          state.phase,
+          state.showHitboxes,
+        );
+      } catch (cause) {
+        failActive(cause);
+      }
+    }
+  }
+
+  function toggleTouchControls(): void {
+    setTouchControlsVisible(!state.touchControlsVisible);
+  }
+
   function setEnemyCount(value: string | number): boolean {
     const parsed = parseEnemyCount(value);
     if (parsed === null) {
@@ -530,6 +633,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     previousTimestampMs = timestampMs;
 
     try {
+      syncGamepadAndInput();
       const steps = activeTimeStepper.advance(elapsedSeconds);
       let nextPhase: MatchPhase = state.phase;
 
@@ -711,6 +815,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     try {
       activeInput.resetPointer();
       activeInput.resetTouches();
+      syncGamepadAndInput([]);
     } catch {
       // Ignore input reset errors if unexpectedly disposed.
     }
@@ -731,6 +836,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       paused: false,
       pauseReason: null,
       showHitboxes: false,
+      touchControlsVisible,
       configuredEnemyCount,
       remainingEnemies: getTotalRemainingEnemies(enemies),
       playerHealth: player.health,
@@ -762,7 +868,12 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     if (!activeInput) return false;
     const changed = activeInput.push(event);
     const frame = activeInput.read();
-    currentInput = derivePlayerInput(frame.heldKeys);
+    try {
+      syncGamepadAndInput(frame.heldKeys);
+    } catch (cause) {
+      failActive(cause);
+      return false;
+    }
 
     for (const change of frame.changes) {
       if (change.type === "key" && change.down && !change.repeat) {
@@ -784,9 +895,46 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     return changed;
   }
 
+  function pushTouch(event: TouchInputEvent): boolean {
+    if (!activeInput) return false;
+    const changed = activeInput.pushTouch(event);
+    try {
+      syncGamepadAndInput();
+    } catch (cause) {
+      failActive(cause);
+      return false;
+    }
+    return changed;
+  }
+
   function resetPointer(): boolean {
     if (!activeInput) return false;
-    return activeInput.resetPointer();
+    const changed = activeInput.resetPointer();
+    const frame = activeInput.read();
+    try {
+      syncGamepadAndInput(frame.heldKeys);
+    } catch (cause) {
+      failActive(cause);
+      return false;
+    }
+    return changed;
+  }
+
+  function resetTouches(): boolean {
+    if (!activeInput) return false;
+    const changed = activeInput.resetTouches();
+    try {
+      syncGamepadAndInput();
+    } catch (cause) {
+      failActive(cause);
+      return false;
+    }
+    return changed;
+  }
+
+  function canvasPosition(client: InputPoint, metrics: CanvasMetrics): InputPoint | undefined {
+    if (!activeInput) return undefined;
+    return activeInput.canvasPosition(client, metrics);
   }
 
   async function init(): Promise<void> {
@@ -803,6 +951,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       paused: false,
       pauseReason: null,
       showHitboxes: false,
+      touchControlsVisible,
       configuredEnemyCount,
       remainingEnemies: 0,
       playerHealth: HEART_COUNT_INITIAL,
@@ -824,6 +973,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
           paused: false,
           pauseReason: null,
           showHitboxes: false,
+          touchControlsVisible,
           configuredEnemyCount,
           remainingEnemies: 0,
           playerHealth: 0,
@@ -874,6 +1024,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
           paused: false,
           pauseReason: null,
           showHitboxes: false,
+          touchControlsVisible,
           configuredEnemyCount,
           remainingEnemies: 0,
           playerHealth: 0,
@@ -895,6 +1046,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         timeStepper.setPaused(false);
         timeStepper.reset();
         images = registerSpriteAtlas(mounted, bytesMap);
+        mounted.setVirtualGamepad(SPACE_WAR_GAMEPAD_CONFIG);
+        mounted.setVirtualGamepadVisible(touchControlsVisible);
       } catch (cause) {
         teardownResources(mounted, undefined, timeStepper, input);
         if (currentGeneration !== generation || abortController.signal.aborted) return;
@@ -905,6 +1058,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
           paused: false,
           pauseReason: null,
           showHitboxes: false,
+          touchControlsVisible,
           configuredEnemyCount,
           remainingEnemies: 0,
           playerHealth: 0,
@@ -929,6 +1083,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       activeEnemies = enemies;
       activePlayer = player;
       activeEndgame = endgame;
+      currentHeldKeys = [];
+      currentGamepad = NEUTRAL_GAMEPAD_STATE;
       currentInput = NEUTRAL_PLAYER_INPUT;
 
       try {
@@ -1011,6 +1167,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       paused: false,
       pauseReason: null,
       showHitboxes: false,
+      touchControlsVisible,
       configuredEnemyCount,
       remainingEnemies: 0,
       playerHealth: HEART_COUNT_INITIAL,
@@ -1025,11 +1182,16 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     init,
     resize,
     pushInput,
+    pushTouch,
     resetPointer,
+    resetTouches,
+    canvasPosition,
     setPaused,
     togglePause,
     setShowHitboxes,
     toggleHitboxes,
+    setTouchControlsVisible,
+    toggleTouchControls,
     setEnemyCount,
     restart,
     resetClock,

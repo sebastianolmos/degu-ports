@@ -223,6 +223,9 @@ function createFakeView() {
         spriteCalls.push(groups.flatMap((group) => group.draws));
       },
       setColliderOverlays2d() {},
+      setVirtualGamepad() {},
+      setVirtualGamepadVisible() {},
+      updateVirtualGamepad: () => ({ direction: [0, 0], buttonDown: false }),
       draw() {},
       dispose() {
         disposeCount += 1;

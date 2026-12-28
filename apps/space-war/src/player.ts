@@ -1,4 +1,4 @@
-import type { Sprite2d, Transform2d } from "@degu-gfx/core";
+import type { Sprite2d, Transform2d, VirtualGamepadState } from "@degu-gfx/core";
 import {
   advanceAnimation,
   createAnimationState,
@@ -61,6 +61,8 @@ export interface PlayerInputSnapshot {
   readonly left: boolean;
   readonly right: boolean;
   readonly fire: boolean;
+  readonly analogX?: number;
+  readonly analogY?: number;
 }
 
 export interface PlayerBullet {
@@ -152,6 +154,51 @@ export function derivePlayerInput(heldKeys: readonly string[]): PlayerInputSnaps
     }
   }
   return { up, down, left, right, fire };
+}
+
+/**
+ * Combines held keyboard state with the optional virtual gamepad state (DEGU 025).
+ * Held keyboard movement overrides joystick movement; Fire combines via OR.
+ * When hidden, gamepad state is ignored and keyboard input stays intact.
+ */
+export function combinePlayerInput(
+  heldKeys: readonly string[],
+  gamepad: VirtualGamepadState,
+  gamepadVisible: boolean,
+): PlayerInputSnapshot {
+  const kb = derivePlayerInput(heldKeys);
+  if (!gamepadVisible) {
+    return kb;
+  }
+  const keyboardMove = kb.up || kb.down || kb.left || kb.right;
+  const fire = kb.fire || gamepad.buttonDown;
+  if (keyboardMove) {
+    return {
+      up: kb.up,
+      down: kb.down,
+      left: kb.left,
+      right: kb.right,
+      fire,
+    };
+  }
+  const [rawX, rawY] = gamepad.direction;
+  const analogX = Number.isFinite(rawX) ? rawX : 0;
+  const analogY = Number.isFinite(rawY) ? rawY : 0;
+  if (analogX === 0 && analogY === 0) {
+    if (fire === kb.fire) {
+      return kb;
+    }
+    return { up: false, down: false, left: false, right: false, fire };
+  }
+  return {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    fire,
+    analogX,
+    analogY,
+  };
 }
 
 function getPlayerClip(key: PlayerAnimKey) {
@@ -260,24 +307,41 @@ export function updatePlayer(
     player.hurtTimer += deltaSeconds;
   }
 
-  if (input.up) {
-    player.vy += PLAYER_ACC;
-    if (player.animKey === "slow" && !player.isHurted) {
-      setPlayerAnimation(player, "fast");
+  const hasKeyboardMove = input.up || input.down || input.left || input.right;
+  const rawAnalogX = input.analogX ?? 0;
+  const rawAnalogY = input.analogY ?? 0;
+  const analogX = Number.isFinite(rawAnalogX) ? rawAnalogX : 0;
+  const analogY = Number.isFinite(rawAnalogY) ? rawAnalogY : 0;
+  const hasAnalogMove = !hasKeyboardMove && (analogX !== 0 || analogY !== 0);
+
+  if (hasKeyboardMove) {
+    if (input.up) {
+      player.vy += PLAYER_ACC;
+      if (player.animKey === "slow" && !player.isHurted) {
+        setPlayerAnimation(player, "fast");
+      }
     }
-  }
-  if (input.down) {
-    player.vy -= PLAYER_ACC;
-    if (player.animKey === "fast" && !player.isHurted) {
+    if (input.down) {
+      player.vy -= PLAYER_ACC;
+      if (player.animKey === "fast" && !player.isHurted) {
+        setPlayerAnimation(player, "slow");
+      }
+    }
+
+    if (input.right) {
+      player.vx += PLAYER_ACC;
+    }
+    if (input.left) {
+      player.vx -= PLAYER_ACC;
+    }
+  } else if (hasAnalogMove) {
+    player.vx += analogX * PLAYER_ACC;
+    player.vy += analogY * PLAYER_ACC;
+    if (analogY > 0 && player.animKey === "slow" && !player.isHurted) {
+      setPlayerAnimation(player, "fast");
+    } else if (analogY < 0 && player.animKey === "fast" && !player.isHurted) {
       setPlayerAnimation(player, "slow");
     }
-  }
-
-  if (input.right) {
-    player.vx += PLAYER_ACC;
-  }
-  if (input.left) {
-    player.vx -= PLAYER_ACC;
   }
 
   if (player.reloadTimer > BULLET_RELOAD_TIME && input.fire) {
@@ -302,7 +366,7 @@ export function updatePlayer(
     player.vy = (player.vy / mag) * PLAYER_MAX_SPEED;
   }
 
-  if (!input.up && !input.down && !input.left && !input.right) {
+  if (!hasKeyboardMove && !hasAnalogMove) {
     player.vx *= PLAYER_FRICC;
     player.vy *= PLAYER_FRICC;
   }

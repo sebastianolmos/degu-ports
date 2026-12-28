@@ -13,6 +13,7 @@ import {
   MIN_ENEMY_COUNT,
   QUICK_ENEMY_COUNT,
 } from "./enemies.ts";
+import { detectDefaultTouchControls } from "./gamepad.ts";
 import { getMessages } from "./i18n.ts";
 import { bindCanvasInputHost } from "./input-host.ts";
 import { createSpaceWarController, type ControllerState } from "./view-controller.ts";
@@ -34,6 +35,7 @@ function mountApp(): void {
 
   const options = parsePageOptions(window.location.search, navigator.language);
   const messages = getMessages(options.lang);
+  const defaultTouchControls = detectDefaultTouchControls();
 
   document.documentElement.lang = options.lang;
   document.title = messages.htmlTitle;
@@ -113,6 +115,11 @@ function mountApp(): void {
   let pauseButton: HTMLButtonElement;
   let restartButton: HTMLButtonElement;
   let hitboxesButton: HTMLButtonElement;
+  let touchButton: HTMLButtonElement;
+  let enemyCountInput: HTMLInputElement | undefined;
+  let enemyPresetButton: HTMLButtonElement | undefined;
+  let enemyCountFeedback: HTMLParagraphElement | undefined;
+
   if (options.embed) {
     const toolbar = document.createElement("div");
     toolbar.className = "embed-toolbar";
@@ -124,6 +131,13 @@ function mountApp(): void {
     hitboxesButton.textContent = messages.hitboxesButton;
     hitboxesButton.setAttribute("aria-pressed", "false");
     hitboxesButton.disabled = true;
+
+    touchButton = document.createElement("button");
+    touchButton.type = "button";
+    touchButton.className = "compact";
+    touchButton.dataset.action = "touch-controls";
+    touchButton.textContent = messages.touchControlsButton;
+    touchButton.setAttribute("aria-pressed", String(defaultTouchControls));
 
     pauseButton = document.createElement("button");
     pauseButton.type = "button";
@@ -139,17 +153,56 @@ function mountApp(): void {
     restartButton.textContent = messages.restartButton;
     restartButton.disabled = true;
 
+    const enemyWrap = document.createElement("div");
+    enemyWrap.className = "embed-enemy-controls";
+
+    const enemyLabel = document.createElement("label");
+    enemyLabel.htmlFor = "enemy-count-input";
+    enemyLabel.textContent = "N";
+
+    enemyCountInput = document.createElement("input");
+    enemyCountInput.id = "enemy-count-input";
+    enemyCountInput.type = "number";
+    enemyCountInput.min = String(MIN_ENEMY_COUNT);
+    enemyCountInput.max = String(MAX_ENEMY_COUNT);
+    enemyCountInput.step = "1";
+    enemyCountInput.inputMode = "numeric";
+    enemyCountInput.value = String(DEFAULT_ENEMY_COUNT);
+    enemyCountInput.setAttribute("aria-label", messages.enemyCountLabel);
+
+    enemyPresetButton = document.createElement("button");
+    enemyPresetButton.type = "button";
+    enemyPresetButton.className = "compact";
+    enemyPresetButton.dataset.action = "preset-n3";
+    enemyPresetButton.textContent = messages.enemyPresetThree;
+
+    enemyWrap.append(enemyLabel, enemyCountInput, enemyPresetButton);
+
     fullscreenButton = document.createElement("button");
     fullscreenButton.type = "button";
     fullscreenButton.className = "compact";
+    fullscreenButton.dataset.action = "fullscreen";
     fullscreenButton.textContent = messages.enterFullscreen;
-    toolbar.append(hitboxesButton, pauseButton, restartButton, fullscreenButton);
-    stage.append(toolbar);
+
+    toolbar.append(
+      pauseButton,
+      restartButton,
+      hitboxesButton,
+      touchButton,
+      enemyWrap,
+      fullscreenButton,
+    );
+    shell.append(toolbar);
+
+    enemyCountFeedback = document.createElement("p");
+    enemyCountFeedback.className = "embed-feedback";
+    enemyCountFeedback.hidden = true;
+    shell.append(enemyCountFeedback);
 
     embedFeedback = document.createElement("div");
     embedFeedback.className = "embed-feedback";
     embedFeedback.hidden = true;
-    stage.append(embedFeedback);
+    shell.append(embedFeedback);
   } else {
     hitboxesButton = document.createElement("button");
     hitboxesButton.type = "button";
@@ -157,6 +210,12 @@ function mountApp(): void {
     hitboxesButton.textContent = messages.hitboxesButton;
     hitboxesButton.setAttribute("aria-pressed", "false");
     hitboxesButton.disabled = true;
+
+    touchButton = document.createElement("button");
+    touchButton.type = "button";
+    touchButton.dataset.action = "touch-controls";
+    touchButton.textContent = messages.touchControlsButton;
+    touchButton.setAttribute("aria-pressed", String(defaultTouchControls));
 
     pauseButton = document.createElement("button");
     pauseButton.type = "button";
@@ -176,15 +235,13 @@ function mountApp(): void {
 
   let initButton: HTMLButtonElement;
   let disposeButton: HTMLButtonElement;
-  let enemyCountInput: HTMLInputElement | undefined;
-  let enemyPresetButton: HTMLButtonElement | undefined;
-  let enemyCountFeedback: HTMLParagraphElement | undefined;
   let statusValue: HTMLElement | undefined;
   let drawableValue: HTMLElement | undefined;
   let cssSizeValue: HTMLElement | undefined;
   let enemiesValue: HTMLElement | undefined;
   let heartsValue: HTMLElement | undefined;
   let hitboxesValue: HTMLElement | undefined;
+  let touchValue: HTMLElement | undefined;
 
   if (!options.embed) {
     const panel = document.createElement("aside");
@@ -203,7 +260,7 @@ function mountApp(): void {
     disposeButton.textContent = messages.disposeButton;
     disposeButton.disabled = true;
 
-    actions.append(initButton, pauseButton, restartButton, hitboxesButton, disposeButton);
+    actions.append(initButton, pauseButton, restartButton, hitboxesButton, touchButton, disposeButton);
 
     const configWrap = document.createElement("div");
     configWrap.className = "config-row";
@@ -244,6 +301,7 @@ function mountApp(): void {
       <div><dt></dt><dd data-metric="enemies">0</dd></div>
       <div><dt></dt><dd data-metric="hearts">3</dd></div>
       <div><dt></dt><dd data-metric="hitboxes"></dd></div>
+      <div><dt></dt><dd data-metric="touch"></dd></div>
       <div><dt></dt><dd data-metric="viewport">${LOGICAL_WIDTH}×${LOGICAL_HEIGHT}</dd></div>
       <div><dt></dt><dd data-metric="drawable">0×0</dd></div>
       <div><dt></dt><dd data-metric="css">0×0</dd></div>
@@ -254,15 +312,17 @@ function mountApp(): void {
     if (dts[1]) dts[1].textContent = messages.enemiesRemainingLabel;
     if (dts[2]) dts[2].textContent = messages.heartsLabel;
     if (dts[3]) dts[3].textContent = messages.hitboxesLabel;
-    if (dts[4]) dts[4].textContent = messages.viewportLabel;
-    if (dts[5]) dts[5].textContent = messages.drawableLabel;
-    if (dts[6]) dts[6].textContent = messages.cssSizeLabel;
-    if (dts[7]) dts[7].textContent = messages.modeLabel;
+    if (dts[4]) dts[4].textContent = messages.touchControlsLabel;
+    if (dts[5]) dts[5].textContent = messages.viewportLabel;
+    if (dts[6]) dts[6].textContent = messages.drawableLabel;
+    if (dts[7]) dts[7].textContent = messages.cssSizeLabel;
+    if (dts[8]) dts[8].textContent = messages.modeLabel;
 
     statusValue = requireElement<HTMLElement>(metrics, '[data-metric="status"]');
     enemiesValue = requireElement<HTMLElement>(metrics, '[data-metric="enemies"]');
     heartsValue = requireElement<HTMLElement>(metrics, '[data-metric="hearts"]');
     hitboxesValue = requireElement<HTMLElement>(metrics, '[data-metric="hitboxes"]');
+    touchValue = requireElement<HTMLElement>(metrics, '[data-metric="touch"]');
     drawableValue = requireElement<HTMLElement>(metrics, '[data-metric="drawable"]');
     cssSizeValue = requireElement<HTMLElement>(metrics, '[data-metric="css"]');
     requireElement<HTMLElement>(metrics, '[data-metric="mode"]').textContent = messages.modeStandalone;
@@ -292,6 +352,7 @@ function mountApp(): void {
   root.replaceChildren(shell);
 
   let lastCssSize: readonly [number, number] = [0, 0];
+  let previousTouchVisible = defaultTouchControls;
 
   function startAndFocus(): void {
     inputHost.syncSize();
@@ -311,6 +372,7 @@ function mountApp(): void {
     if (enemyCountFeedback && enemyCountInput?.getAttribute("aria-invalid") !== "true") {
       enemyCountFeedback.hidden = true;
     }
+    inputHost.releaseTouches();
     if (controller.restart() && controller.getState().status === "ready") {
       inputHost.focusCanvas();
     }
@@ -429,10 +491,12 @@ function mountApp(): void {
   }
 
   function renderState(state: ControllerState): void {
+    const mounted = state.status === "ready" || state.status === "suspended";
     shell.dataset.state = state.status;
     shell.dataset.phase = state.phase;
     shell.dataset.paused = String(state.paused);
     shell.dataset.hitboxes = String(state.showHitboxes);
+    shell.dataset.touchControls = String(state.touchControlsVisible);
     if (state.pauseReason) {
       shell.dataset.pauseReason = state.pauseReason;
     } else {
@@ -444,7 +508,12 @@ function mountApp(): void {
       delete shell.dataset.errorCode;
     }
 
-    const mounted = state.status === "ready" || state.status === "suspended";
+    if (previousTouchVisible && !state.touchControlsVisible) {
+      inputHost.releaseTouches();
+    }
+    previousTouchVisible = state.touchControlsVisible;
+    canvas.toggleAttribute("data-gamepad-visible", mounted && state.touchControlsVisible);
+
     initButton.disabled = state.status === "initializing" || mounted;
     initButton.textContent = state.status === "error" ? messages.retryButton : messages.initButton;
     pauseButton.disabled = !mounted;
@@ -452,6 +521,7 @@ function mountApp(): void {
     restartButton.disabled = !mounted;
     hitboxesButton.disabled = !mounted;
     hitboxesButton.setAttribute("aria-pressed", String(state.showHitboxes));
+    touchButton.setAttribute("aria-pressed", String(state.touchControlsVisible));
     disposeButton.disabled = state.status === "idle" || state.status === "disposed";
 
     if (statusValue) {
@@ -500,6 +570,11 @@ function mountApp(): void {
     }
     if (hitboxesValue) {
       hitboxesValue.textContent = state.showHitboxes ? messages.hitboxesOn : messages.hitboxesOff;
+    }
+    if (touchValue) {
+      touchValue.textContent = state.touchControlsVisible
+        ? messages.touchControlsOn
+        : messages.touchControlsOff;
     }
     if (drawableValue) {
       drawableValue.textContent = formatSize(state.drawableSize);
@@ -553,12 +628,14 @@ function mountApp(): void {
     createTimeStepper: () => createTimeStepper(),
     createInput: () => createInput(),
     enemyCount: DEFAULT_ENEMY_COUNT,
+    initialTouchControlsVisible: defaultTouchControls,
     onStateChange: renderState,
   });
 
+  const fullscreenTarget = options.embed ? shell : stage;
   const onFullscreenChange = (): void => {
     if (!fullscreenButton) return;
-    const isFullscreen = document.fullscreenElement === stage;
+    const isFullscreen = document.fullscreenElement === fullscreenTarget;
     fullscreenButton.textContent = isFullscreen ? messages.exitFullscreen : messages.enterFullscreen;
   };
   document.addEventListener("fullscreenchange", onFullscreenChange);
@@ -568,7 +645,11 @@ function mountApp(): void {
     stage,
     sink: {
       pushInput: (event) => controller.pushInput(event),
+      pushTouch: (event) => controller.pushTouch(event),
       resetPointer: () => controller.resetPointer(),
+      resetTouches: () => controller.resetTouches(),
+      canvasPosition: (client, metrics) => controller.canvasPosition(client, metrics),
+      getDrawableSize: () => controller.getState().drawableSize,
       resize: (width, height) => controller.resize(width, height),
       pauseForInterruption: (reason) => controller.setPaused(true, reason),
       resetClock: () => controller.resetClock(),
@@ -577,6 +658,10 @@ function mountApp(): void {
       const current = controller.getState();
       return current.status === "ready" && !current.paused && current.phase === "playing";
     },
+    isTouchEnabled: () => {
+      const current = controller.getState();
+      return current.status === "ready" && current.touchControlsVisible;
+    },
     onEscapeFocusExit: () => {
       if (!pauseButton.disabled) {
         pauseButton.focus();
@@ -584,6 +669,8 @@ function mountApp(): void {
         hitboxesButton.focus();
       } else if (!restartButton.disabled) {
         restartButton.focus();
+      } else if (!touchButton.disabled) {
+        touchButton.focus();
       } else if (fullscreenButton) {
         fullscreenButton.focus();
       } else if (!initButton.disabled) {
@@ -607,7 +694,9 @@ function mountApp(): void {
     if (!enemyCountInput || !enemyCountFeedback) return;
     if (!valid) {
       enemyCountInput.setAttribute("aria-invalid", "true");
-      enemyCountFeedback.className = "config-feedback config-feedback--error";
+      enemyCountFeedback.className = options.embed
+        ? "embed-feedback embed-feedback--error"
+        : "config-feedback config-feedback--error";
       enemyCountFeedback.textContent = messages.enemyCountInvalid;
       enemyCountFeedback.hidden = false;
       return;
@@ -615,7 +704,7 @@ function mountApp(): void {
     enemyCountInput.removeAttribute("aria-invalid");
     const currentStatus = controller.getState().status;
     if (currentStatus === "ready" || currentStatus === "suspended") {
-      enemyCountFeedback.className = "config-feedback";
+      enemyCountFeedback.className = options.embed ? "embed-feedback" : "config-feedback";
       enemyCountFeedback.textContent = messages.enemyCountNextRun;
       enemyCountFeedback.hidden = false;
     } else {
@@ -662,6 +751,17 @@ function mountApp(): void {
     controller.toggleHitboxes();
   });
 
+  touchButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+  });
+  touchButton.addEventListener("click", () => {
+    const nextVisible = !controller.getState().touchControlsVisible;
+    if (!nextVisible) {
+      inputHost.releaseTouches();
+    }
+    controller.setTouchControlsVisible(nextVisible);
+  });
+
   restartButton.addEventListener("mousedown", (event) => {
     event.preventDefault();
   });
@@ -678,19 +778,19 @@ function mountApp(): void {
     const feedbackEl = embedFeedback;
     fullscreenButton.addEventListener("click", () => {
       feedbackEl.hidden = true;
-      if (document.fullscreenElement === stage) {
+      if (document.fullscreenElement === fullscreenTarget) {
         void document.exitFullscreen().catch(() => {
           feedbackEl.textContent = messages.fullscreenFailed;
           feedbackEl.hidden = false;
         });
         return;
       }
-      if (typeof stage.requestFullscreen !== "function") {
+      if (typeof fullscreenTarget.requestFullscreen !== "function") {
         feedbackEl.textContent = messages.fullscreenUnavailable;
         feedbackEl.hidden = false;
         return;
       }
-      void stage.requestFullscreen().catch(() => {
+      void fullscreenTarget.requestFullscreen().catch(() => {
         feedbackEl.textContent = messages.fullscreenFailed;
         feedbackEl.hidden = false;
       });

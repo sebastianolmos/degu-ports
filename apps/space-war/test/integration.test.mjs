@@ -161,6 +161,9 @@ function createMockView(calls, onSize) {
     },
     setSpriteGroups() {},
     setColliderOverlays2d() {},
+    setVirtualGamepad() {},
+    setVirtualGamepadVisible() {},
+    updateVirtualGamepad: () => ({ direction: [0, 0], buttonDown: false }),
     dispose() {
       calls?.push(["dispose"]);
     },

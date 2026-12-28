@@ -252,6 +252,9 @@ function createFakeView() {
       setColliderOverlays2d(worldToClip, overlays) {
         overlayCalls.push({ worldToClip, overlays });
       },
+      setVirtualGamepad() {},
+      setVirtualGamepadVisible() {},
+      updateVirtualGamepad: () => ({ direction: [0, 0], buttonDown: false }),
       draw() {},
       dispose() {},
     },

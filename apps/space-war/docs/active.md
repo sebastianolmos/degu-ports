@@ -1,18 +1,18 @@
-# Active Plan — Space War Increment `I4`
+# Active Plan — Space War Increment `I5`
 
 ## 1. Metadata and Baseline
 
 | Field | Value |
 | --- | --- |
-| **Increment ID** | `I4` — Endgames, effects, final corrections, and restart |
-| **Starting Commit SHA (`degu-ports`)** | `67d722330aeeaa2f669b454ec3b97ee98f4ea1b5` (`feat(space-war): implement I3 waves, enemy projectiles, collisions, damage, and hitboxes`) |
-| **Working Tree at Planning** | Clean on `feat/space-war-bootstrap` (`git status --short` empty). Prior `apps/space-war/docs/active.md` carried `## 13. Implementation Closure (Approved)` for `I3` ("Ready to plan `I4` when requested"), committed in `67d72233`, so there is no open active-plan conflict. |
-| **Previous Increment** | `I3` — Waves, enemy projectiles, collisions, damage, and hitboxes (`67d72233`; automated `typecheck`, `build`, `37 / 37` tests, and preview route checks passed, and manual real-WebGPU check approved on 2026-12-28 for `SW-I3-01`..`SW-I3-11`, recorded in [roadmap.md](./roadmap.md) and [verification.md](./verification.md)). |
+| **Increment ID** | `I5` — Touch controls, phone layout adaptation, embed integration, and full regression |
+| **Starting Commit SHA (`degu-ports`)** | `642ccbd260bdc0a041dd7dc43ed007a46d09766c` (`feat(space-war): implement I4 endgames, grayscale transition, and restart`) |
+| **Working Tree at Planning** | Clean on `feat/space-war-bootstrap` (`git status --short` empty). Prior `apps/space-war/docs/active.md` carried `## 13. Implementation Closure (Approved)` for `I4` ("Ready to plan `I5` when requested"), committed in `642ccbd2`, so there is no open active-plan conflict. |
+| **Previous Increment** | `I4` — Endgames, effects, final corrections, and restart (`642ccbd2`; automated `typecheck`, `build`, `43 / 43` tests, and preview route checks passed, and manual real-WebGPU check approved on 2026-12-28 for `SW-I4-01`..`SW-I4-04`, recorded in [roadmap.md](./roadmap.md) and [verification.md](./verification.md)). |
 | **Exact Runtime Dependency** | `@degu-gfx/core@0.1.0-rc.1` (`apps/space-war/package.json` & root `package-lock.json`) |
 | **Dependency Release URL** | `https://github.com/sebastianolmos/degu/releases/download/v0.1.0-rc.1/degu-gfx-core-0.1.0-rc.1.tgz` |
 | **Dependency Integrity** | Tarball SHA-256 `5b4e7068fc461f18ab994572ca2040212897c2a787833b2a8bba117926f4eb75`; Lockfile SHA-512 `sha512-MwpUrgdRSYM+z65XRhz3kAySPsDvKtQx6SmDPh3X+N0PCR044akDooXdteGA8ESr4bVYcXgnE+CtQQYZMx1BTg==` |
 | **Read-Only Reference SHAs** | `sebastianolmos/space_war`: `d33210c8d4358f22b9457c5f27e60221b65a9b8f`; `sebastianolmos/degu`: `1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7` |
-| **Verification IDs** | `SW-I4-01` .. `SW-I4-04` (plus bootstrap, `I1`, `I2`, and `I3` regression) |
+| **Verification IDs** | `SW-I5-01` .. `SW-I5-06` (plus full cross-increment regression across bootstrap and `SW-I1-*` .. `SW-I4-*`) |
 
 ---
 
@@ -20,63 +20,65 @@
 
 ### 2.1 Repository, Previous Increment, and Installed SDK Checks
 
-- `git rev-parse HEAD` in `degu-ports` is `67d722330aeeaa2f669b454ec3b97ee98f4ea1b5` on branch `feat/space-war-bootstrap` with a clean working tree (`git status --short` empty).
-- Both read-only reference clones match the pinned SHAs: `d33210c8d4358f22b9457c5f27e60221b65a9b8f` (`space_war`) and `1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7` (`degu`).
-- Installed `node_modules/@degu-gfx/core/package.json` reports `"version": "0.1.0-rc.1"` (`"license": "MIT"`), matching the root `package-lock.json` release URL and SHA-512 integrity enforced by `tests/package.test.mjs`.
-- Installed `node_modules/@degu-gfx/core/dist/index.d.ts` confirms `SpriteCanvasView` (extended by `VirtualGamepadView`, returned by `createView`) exposes `setSpriteGroups(groups: readonly SpriteGroup2d[]): void` where `SpriteGroup2d = { readonly draws: readonly Sprite2d[]; readonly grayscale: number }`, matching `degu` commit `1d209970` (`packages/core/src/index.ts`, `docs/api/textures.md`, and `demos/typescript/src/scenes/grayscale-transition.ts`). Passing `[]` clears all sprites and releases image references before `releaseSpriteImage`.
-- All four endgame atlas clips are already encoded, single-uploaded (`7` sheets total), and bounds-verified in `apps/space-war/src/atlas.ts` (`SW-I1-02`):
-  - `ATLAS_CLIPS.playerExplode` (`playerSheet.png`, 10 frames of `128×128`, `9 fps`, `loop: false`).
-  - `ATLAS_CLIPS.gameOverBackdrop` (`gameover_sheet.png`, 10 frames of `256×76` col 0, `9 fps`, `loop: false`).
-  - `ATLAS_CLIPS.gameOverLetters` (`gameover_sheet.png`, 10 frames of `256×76` col 1, `9 fps`, `loop: false`).
-  - `ATLAS_CLIPS.winAppear` (`win_sheet.png`, 22 frames of `128×192`, `12 fps`, `loop: false`).
-- Read-only baseline verification on `67d72233`: `npm.cmd run typecheck` exited `0`, and `npm.cmd test` passed `37 / 37` tests (`tests/package.test.mjs`, `tests/dist.test.mjs`, `apps/space-war/test/integration.test.mjs`, `apps/space-war/test/i1.test.mjs`, `apps/space-war/test/i2.test.mjs`, `apps/space-war/test/i3.test.mjs`).
+- `git rev-parse HEAD` in `degu-ports` is `642ccbd260bdc0a041dd7dc43ed007a46d09766c` on branch `feat/space-war-bootstrap` with a clean working tree (`git status --short` empty).
+- Both read-only reference repositories match their pinned SHAs: `d33210c8d4358f22b9457c5f27e60221b65a9b8f` (`space_war`) and `1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7` (`degu`).
+- Installed `node_modules/@degu-gfx/core/package.json` reports `"version": "0.1.0-rc.1"` (`"license": "MIT"`), matching the root `package-lock.json` release URL and SHA-512 integrity verified by `tests/package.test.mjs`.
+- Installed `node_modules/@degu-gfx/core/dist/index.d.ts` and `input.d.ts` confirm the full `025` virtual gamepad and multi-contact touch surface is exported publicly and matches `degu` commit `1d209970`:
+  - `createView(canvas, clearColor): Promise<VirtualGamepadView>` exposing `setVirtualGamepad(config: VirtualGamepadConfig | null)`, `setVirtualGamepadVisible(visible: boolean)`, and `updateVirtualGamepad(changes: readonly TouchInputEvent[]): VirtualGamepadState`.
+  - `createInput(): Promise<TouchInput>` (works without GPU/canvas) exposing `pushTouch(event: TouchInputEvent): boolean`, `readTouches(): TouchFrame`, `resetTouches(): boolean`, `canvasPosition(client: InputPoint, metrics: CanvasMetrics): InputPoint | undefined`, alongside keyboard/focus `push`/`read`/`resetPointer`.
+  - Public types: `VirtualGamepadConfig`, `VirtualGamepadPalette`, `VirtualGamepadColor`, `VirtualGamepadState`, `VirtualGamepadView`, `TouchInput`, `TouchInputEvent`, `TouchFrame`, `TouchContact`, `CanvasMetrics`, `InputPoint`.
+- DEGU reference behavior checked read-only at `1d209970`: `demos/typescript/src/scenes/concurrent-touches.ts` (`025`), `demos/shared/concurrent-touches.json`, `demos/rust/web/canvas-input.mjs`, `demos/rust/web/lessons/concurrent-touches.mjs`, `demos/rust/web/surface.css` (`canvas[data-gamepad-visible] { touch-action: none; }`), `docs/api/contract.md §9`, and `docs/architecture/web.md §1`.
+- Read-only baseline verification on `642ccbd2`: `npm.cmd run typecheck` exited `0`, and `npm.cmd test` passed `43 / 43` tests (`tests/package.test.mjs`, `tests/dist.test.mjs`, `apps/space-war/test/integration.test.mjs`, `apps/space-war/test/i1.test.mjs`, `apps/space-war/test/i2.test.mjs`, `apps/space-war/test/i3.test.mjs`, `apps/space-war/test/i4.test.mjs`).
 
 ### 2.2 Original `space_war` Symbols vs. `@degu-gfx/core@0.1.0-rc.1` and DEGU Demos
 
-| Original `space_war` Symbol (`d33210c8`) | Public `@degu-gfx/core@0.1.0-rc.1` API | Closest DEGU TS Demo (`1d209970`) | Port Alignment Notes |
+| Original `space_war` Symbol (`d33210c8`) | Public `@degu-gfx/core@0.1.0-rc.1` API | Closest DEGU Reference (`1d209970`) | Port Alignment Notes |
 | --- | --- | --- | --- |
-| `playerObject.isExploding`, `playerObject.isDead`, `explode_frames` (`10` frames @ `9 fps`), `player.childs[0] = SceneGraphNode("None")` (`player_object.py:62-63, 111, 117, 296-305`) | `Sprite2d` (`ATLAS_CLIPS.playerExplode`, `filter: "nearest"`, `alpha: "blend"`) inside `SpriteGroup2d[0]` | `021` (`atlas-playback.ts`) | On 3rd hit (`health === 0`), remove 3rd heart, set `canCollide = false`, `isExploding = true`, switch to `"explode"` (`10` frames @ `9 fps`, one-shot). Once `animation.isFinished`, set `isDead = true` and omit player sprite (`buildPlayerSprites` returns `[]`). |
-| `ENEMY_LEAVE_SPEED (0.15)` downward exit when `player.isExploding` (`enemies.py:19, 397, 430-440`) | `Sprite2d` inside `SpriteGroup2d[0]` (`grayscale` applied once `player.isDead`) | `024` (`grayscale-transition.ts`) | While `player.isExploding || player.isDead`, stop spawning waves, firing, and enemy-vs-bullet hits; finish/remove already-exploding enemies; set surviving enemies `canCollide = false` (`DEV-6`) and drift them downward at `0.15 * (2/3)` NDC/s (`45 px/s`) until `y <= -1.5` while continuing their `"flying"` wing animation. |
-| `grayScaleShaderProgram` + `color` (`1 -> 0` at `1.0/s`) + `BACKGROUND_ANIM` + `LETTERS_ANIM` (`scale` `0 -> 0.3` at `0.1/s`) (`gameover.py:18-24, 26-132, 140-186`) | `view.setSpriteGroups([{ draws: worldAndHud, grayscale }, { draws: banner, grayscale: 0 }])` (`DEV-5`, no shader recompile) | `024` (`grayscale-transition.ts`) | Once `player.isDead === true`, ramp Group 0 `grayscale` from `0` to `1` over `1.0 s` (`linear RGB` per `DEV-5` & [verification.md §3](./verification.md#3-justified-tolerances)), while Group 1 (`grayscale: 0`) draws colored 10-frame backdrop (`[2, 2/3]` = `600×300 px`) followed by growing 10-frame `YOU DIED` letters (`[2*(0.4+s), (2/3)*(0.4+s)]` = `240×120 px -> 420×210 px` over `3.0 s`). |
-| `PLAYER_LEAVE_SPEED (0.1)` upward exit + `WIN_ANIM` (`22` frames @ `12 fps`, scale `[2, 2]`) (`space-war.py:115, 130-132`, `player_object.py:27, 307-320`, `gameover.py:155-159, 188-189`) | `view.setSpriteGroups([{ draws: worldAndHud, grayscale: 0 }, { draws: [winSprite], grayscale: 0 }])` | `024` (`grayscale-transition.ts`), `021` (`atlas-playback.ts`) | Triggers only after `getTotalRemainingEnemies === 0` (final enemy's 9-frame explosion finished) AND `!player.isExploding && !player.isDead` (`DEV-3`). Switches player to `"fast"`, sets `canCollide = false`, flies ship up at `0.1 * (2/3)` NDC/s (`30 px/s`) until `y >= 1.5`, and plays 22-frame `You Win!` (`12 fps`, full `600×900` frame, holding frame `21`). |
-| Pause bypassed `updateGameOverAnim` / `updateWinAnim` (`space-war.py:127-132`, `gameover.py:169-170, 189`) | Shared `TimeStepper` (`setPaused`, `reset`, `advance`) driving all simulation & endgame updates | `013`, `024` (`grayscale-transition.ts`) | **`DEV-2` (`SW-I4-03`):** Pressing `P`, clicking Pause, or auto-pausing (`blur`/`hidden`) works in `"playing"`, `"defeat"`, and `"victory"` and freezes grayscale fade, `YOU DIED` frames/growth, and `You Win!` playback alongside the world. |
-| Simultaneous last-enemy explosion + player fatal hit race (`player_object.py:197, 307-310`) | Explicit priority order in `updatePlayer` & controller tick loop | N/A (game logic) | **`DEV-3` (`SW-I4-03`):** Once `player.isExploding === true` (`health === 0`), Defeat is locked in; finishing the last enemy explosion can never switch the player to `"fast"` or trigger Victory. |
-| No restart (`space-war.py:179` runs `setup()` once) | `controller.restart()` reusing existing `view` + 7 registered `SpriteImageId`s; resets `TimeStepper` + `TouchInput` (`cancel`, `resetPointer`, `resetTouches`) | `024` (`reset()`) | **`ENH-01` (`SW-I4-04`):** Zero-reload DOM Restart button (standalone panel, `?embed=1` toolbar, and Pause overlay) resets every field in [reference.md §6.2](./reference.md#62-global--stateful-fields-that-must-reset-on-restart), applies latest validated `N`, and performs `0` GPU texture re-uploads. |
+| `Controller` (`is_up/down/left/right_pressed`, `is_space_press`) & `updatePlayer` acceleration/thruster/friction (`player_object.py:18-20, 44-52, 220-254`) | `TouchInput` (`pushTouch`, `readTouches`, `resetTouches`, `canvasPosition`) + `VirtualGamepadView` (`setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad`) | `025` (`concurrent-touches.ts`), `docs/api/contract.md §9` | **Enhancement (`ENH-03`):** Combine continuous joystick `direction = [dx, dy]` (`ax = dx * PLAYER_ACC`, `ay = dy * PLAYER_ACC`, `dy > 0 -> "fast"`, `dy < 0 -> "slow"`) and `buttonDown` (Fire) with keyboard input. Held keyboard movement overrides joystick; Fire combines via OR (`kbFire \|\| buttonDown`); dead zone returns `[0, 0]` so original `PLAYER_FRICC (0.985)` decelerates naturally. |
+| Bottom-left 3-heart HUD at `HEART1_POSX = -0.9`, `HEARTS_POSY = -0.9`, `HEARTS_LENGTH = 0.3` (`player_object.py:30-33, 178-183`) | `VirtualGamepadConfig` on logical top-left `[600, 900]` board (`joystickCenter`, `joystickRadius`, `knobRadius`, `deadZone`, `buttonCenter`, `buttonRadius`, translucent `palette`) | `025` (`concurrent-touches.ts`, `concurrent-touches.json`) | **Approved `DEV-9`:** Hearts sit at top-left logical `(30, 855)`, `(75, 855)`, `(120, 855)`. Place translucent joystick at `[110, 740]` (`r = 72`, bottom edge `812 < 855`) and Fire button at `[490, 740]` (`r = 64`), leaving `43` logical px vertical clearance above the heart centers while remaining fully inside `[600, 900]` and disjoint (`380 > 136`). |
+| Desktop-only GLFW keyboard callbacks (`space-war.py:33-75`) | `TouchInput` independent multi-contact channel + `VirtualGamepadView.setVirtualGamepadVisible(bool)` | `025` (`canvas-input.mjs`, `lessons/concurrent-touches.mjs`, `surface.css`, `docs/architecture/web.md §1`) | Self-contained `input-host.ts` captures each `pointerId` independently (touch + desktop primary mouse-as-contact while gamepad is visible), cancels only the affected `pointerId` on `pointercancel`/`lostpointercapture`/`pointerleave`/`pointerout`/out-of-bounds, toggles `canvas[data-gamepad-visible]` -> `touch-action: none` only while shown, and neutralizes only touches on hide while preserving keyboard keys (`SW-I5-02`). |
+| CLI `sys.argv[1]` (`N`), fixed `600×900` desktop window, no restart/mobile UI (`space-war.py:16-17, 144`) | Native HTML/CSS responsive shell (`?embed=1`, `?lang=es\|en`) + `createView` error diagnostics (`GPU_UNAVAILABLE`, `DEVICE_LOST`, `SURFACE_ERROR`) | `docs/architecture/web.md §2`, `degu-ports/docs/architecture.md` | **Enhancements (`ENH-04`, `ENH-07`):** Responsive standalone & `?embed=1` layouts for portrait phones (`360×640`, `390×844`) keeping Pause, Restart, Hitboxes, `N` (`N=3`), Touch toggle, and Fullscreen (with graceful fallback feedback) reachable with zero horizontal overflow; 30× mount/unmount lifecycle verification. |
 
 ---
 
 ## 3. Assumptions
 
-1. **All endgame atlas clips are already registered in `I1`:** `playerExplode`, `gameOverBackdrop`, `gameOverLetters`, and `winAppear` are already in `ATLAS_CLIPS`, and all 7 PNG sheets are registered once on `init()`. `I4` keeps GPU registrations strictly at `7` on mount and `0` additional registrations on `restart()`.
-2. **Unobstructed WebGPU endgame canvas (removing `I3` interim end overlay):** In `I3`, `main.ts` rendered a dark `.overlay--ended` over the canvas because `YOU DIED` / `You Win!` did not exist yet. In `I4`, `overlay.hidden = true` during `"ready"` whenever `!state.paused` (including `"defeat"` and `"victory"`) so the in-canvas colored `YOU DIED` and `You Win!` banners remain completely unobstructed. Status (`Defeat` / `Victory`) displays in the standalone panel, while the **Restart** button stays directly accessible in the standalone panel actions, the `?embed=1` compact toolbar, and the Pause overlay.
-3. **No keyboard-shortcut conflict for Restart (minimal `input-host.ts` impact):** Restart is exposed via `controller.restart()` and the localized DOM Restart button from active play, paused state, Defeat, and Victory. Leaving `input-host.ts` untouched avoids accidental mid-combat resets when typing near `WASD` (`R`) and never conflicts with browser `Ctrl+R`/`Cmd+R` reload; meanwhile `Tab` is already unlocked outside `phase === "playing"`, so keyboard users can `Tab` directly to Restart on Defeat/Victory (or press `Esc` then `Tab` during active play).
-4. **Hitboxes state on Restart (`reference.md §6.2`):** `controller.restart()` resets `showHitboxes` to `false` and clears collider overlays (`[]`) so every restarted run begins in the exact canonical fresh state (`SW-I4-04`). Toggling Hitboxes via the DOM button remains safe across all mounted phases, while `Tab` capture remains restricted to active focused gameplay (`status === "ready" && !paused && phase === "playing"`).
-5. **Victory trigger timing vs. simultaneous fatal hit (`DEV-3`):** Each fixed step snapshots `enemiesAmountBefore = getTotalRemainingEnemies(activeEnemies)`, runs `Background -> Enemies -> Enemy_Bullets -> Player_Bullets -> Player(enemiesAmountBefore)`, and then resolves phase priority with Defeat checked **first** (`activePlayer.isExploding || activePlayer.isDead`). Thus:
-   - If the player takes a 3rd hit before or on the exact same tick the last enemy finishes exploding, `activePlayer.isExploding === true` locks `"defeat"` permanently.
-   - Otherwise, once `getTotalRemainingEnemies(activeEnemies) === 0`, `phase` transitions cleanly to `"victory"`, sets `activePlayer.canCollide = false`, switches the player to `"fast"`, and begins `You Win!` immediately.
-6. **Exploding enemies during player death:** When `player.isExploding || player.isDead`, any enemy already in its 9-frame explosion continues advancing and is removed when `animation.isFinished` (preventing a frozen explosion frame from drifting down and naturally verifying `DEV-3` if that was the last enemy), while surviving non-exploding enemies set `canCollide = false` and drift downward at `ENEMY_LEAVE_SPEED` (`45 px/s`) until `y <= -1.5`.
-7. **Linear-RGB grayscale tolerance (`DEV-5`):** Per [verification.md §3](./verification.md#3-justified-tolerances), DEGU `024` computes `(r+g+b)/3` in linear light before sRGB presentation, whereas the original GLSL shader averaged raw sRGB bytes. All three RGB channels are equal at `grayscale === 1`, alpha is preserved, and Group 1 (`grayscale: 0`) stays full color.
-8. **Strict TypeScript compliance:** All new and edited modules satisfy `tsconfig.base.json` (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `allowImportingTsExtensions`).
+1. **Default visibility of touch controls (`detectDefaultTouchControls`):**
+   - `createSpaceWarController` accepts `initialTouchControlsVisible?: boolean` (default `false` in headless/unit tests unless explicitly passed).
+   - In `main.ts`, `detectDefaultTouchControls()` returns `true` on touch-first environments (`window.matchMedia?.("(pointer: coarse)")?.matches || (navigator.maxTouchPoints ?? 0) > 0`) and `false` on mouse/keyboard desktops, while the localized **Touch / Táctil** toggle button lets any user (desktop or mobile) show or hide the virtual gamepad at any time — including testing desktop mouse-as-contact (`025`).
+2. **DEGU `VirtualGamepad` initial visibility rule:** Per `docs/api/contract.md §9`, the first `setVirtualGamepad(config)` call starts visible. Therefore `init()` calls `mounted.setVirtualGamepad(SPACE_WAR_GAMEPAD_CONFIG)` immediately followed by `mounted.setVirtualGamepadVisible(touchControlsVisible)` before the first draw.
+3. **Preserving touch-controls preference across `restart()`:** `restart()` preserves the user's chosen `touchControlsVisible` setting (just like `configuredEnemyCount`), while strictly neutralizing all active touch contacts (`activeInput.resetTouches()`, draining queued cancellations through `activeView.updateVirtualGamepad(...)`, and calling `inputHost.releaseTouches()` from `main.ts` when needed) so a restarted match always requires fresh presses.
+4. **Embed mode (`?embed=1`) toolbar placement and stage sizing:**
+   - Moving `.embed-toolbar` from an overlapping `position: absolute` overlay into a compact, wrapping top bar above `.stage-wrap` in `.shell--embed` ensures Pause, Restart, Hitboxes, Touch toggle, compact `N` (`input` + `N=3`), and Fullscreen never overlap the top enemy spawn lanes and never clip or overflow on `360×640` / `390×844` viewports.
+   - Using `container-type: size` on `.shell--embed .stage-wrap` with `width: min(100cqi, calc(100cqb * 2 / 3))` and `height: min(100cqb, calc(100cqi * 3 / 2))` guarantees exact `2:3` aspect fit in every landscape or portrait iframe without knowing the wrapping toolbar height.
+   - Requesting fullscreen on `shell` in embed mode (instead of `stage` alone) keeps Exit Fullscreen, Pause, Restart, Hitboxes, `N`, and Touch toggle accessible while fullscreen.
+5. **Preserving keyboard state when toggling touch controls (`SW-I5-02`):** Calling `event.preventDefault()` on `mousedown` for the Touch controls toggle button (matching Pause, Hitboxes, and Restart) prevents canvas blur when clicked on desktop, so held keyboard keys (`D` + `Space`) remain unbroken when hiding/showing the gamepad.
+6. **Hardware/original-app verification boundary:** Automated Node tests run without a real WebGPU adapter, physical touchscreen, or Python `glfw` runtime. Real-WebGPU desktop, physical multitouch phone testing (`SW-I5-01`), and live side-by-side comparison with `python space-war.py 3` (`SW-I5-06`) will be explicitly reported as pending developer verification until executed and approved.
+7. **Strict TypeScript compliance:** All new and modified TypeScript modules satisfy `tsconfig.base.json` (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `allowImportingTsExtensions`).
 
 ---
 
 ## 4. Scope and Exclusions
 
-### In Scope (`I4`)
+### In Scope (`I5`)
 
-- **Grouped sprite submission (`DEV-5`, `024`):** Migrate `view-controller.ts` from `view.setSprites` to `view.setSpriteGroups([worldAndHudGroup, bannerGroup])`, clearing with `view.setSpriteGroups([])` on teardown.
-- **Defeat sequence (`PAR-08`, `SW-I4-01`):** 10-frame player `"explode"` (`9 fps`, one-shot) -> `isDead = true` and hidden ship; surviving enemies stop fighting (`canCollide = false`) and drift down (`ENEMY_LEAVE_SPEED = 0.15` until `y <= -1.5`); Group 0 `grayscale` ramps `0 -> 1` over `1.0 s` while Group 1 (`grayscale: 0`) plays colored 10-frame `gameover_sheet.png` backdrop (`600×300 px`) and growing `YOU DIED` letters (`0.4 -> 0.7`, `240×120 -> 420×210 px` over `3.0 s`).
-- **Victory sequence (`PAR-09`, `SW-I4-02`):** Triggered only after `getTotalRemainingEnemies === 0` (final enemy's 9-frame explosion finishes) and `!player.isExploding && !player.isDead`; player switches to `"fast"` (`canCollide = false`) and exits top (`PLAYER_LEAVE_SPEED = 0.1`, `30 px/s` until `y >= 1.5`); Group 1 renders colored 22-frame `win_sheet.png` (`12 fps`, full `600×900` frame, holding final frame `21`).
-- **Final corrections (`DEV-2`, `DEV-3`, `SW-I4-03`):**
-  - `DEV-2`: Pause (`P`, Pause button, blur/hidden auto-pause) works during `"playing"`, `"defeat"`, and `"victory"` and freezes grayscale, `YOU DIED`, and `You Win!` together with the world via the shared `TimeStepper`.
-  - `DEV-3`: Defeat is locked as soon as `player.isExploding === true`, preventing 0-heart Victory resurrection when the last enemy finishes exploding first.
-- **Zero-reload Restart (`ENH-01`, `SW-I4-04`):** `controller.restart()` and localized DOM Restart button accessible from active play, paused state, Defeat, and Victory (standalone panel, `?embed=1` toolbar, and Pause overlay), resetting all state in [reference.md §6.2](./reference.md#62-global--stateful-fields-that-must-reset-on-restart), applying the latest validated `N`, and reusing the 7 registered GPU sprite sheets.
+- **Configurable translucent `VirtualGamepad` (`025`, `DEV-9`, `SW-I5-01`):**
+  - `600×900` logical top-left board with elevated joystick at `[110, 740]` (`r = 72`, `knob = 30`, `deadZone = 10`) keeping bottom-left hearts at `y = 855` continuously legible, paired with Fire button at `[490, 740]` (`r = 64`) and translucent linear RGBA palette with active feedback.
+  - Self-contained `input-host.ts` multi-contact touch & desktop mouse-as-contact channel (`pointerdown`/`move`/`up`/`cancel`/`lostpointercapture`/`leave`/`out`, `document` `scroll` capture resync, per-`pointerId` pointer capture, independent cancellation, `releaseTouches()`).
+  - `canvas[data-gamepad-visible] { touch-action: none; }` applied strictly while the virtual gamepad is visible on a mounted view.
+- **Touch + keyboard input fusion and hide/show neutralization (`SW-I5-01`, `SW-I5-02`):**
+  - Combine continuous joystick `[dx, dy]` (`ax = dx * PLAYER_ACC`, `ay = dy * PLAYER_ACC`, `dy > 0 -> "fast"`, `dy < 0 -> "slow"`) and Fire button with keyboard input (held keyboard movement overrides joystick; Fire combines via OR; dead zone lets `PLAYER_FRICC` decelerate naturally).
+  - Hiding the gamepad removes gamepad drawing, neutralizes touch contacts, releases touch captures, clears `data-gamepad-visible`, ignores prior fingers even after re-showing until lifted and pressed anew, and preserves held keyboard keys (`D` + `Space`).
+- **Phone portrait & `?embed=1` layout adaptation (`SW-I5-03`, `SW-I5-04`):**
+  - Responsive standalone and `?embed=1` layouts verified for `360×640`, `390×844`, and desktop viewports with zero horizontal overflow, exact `2:3` playfield framing, touch-friendly controls, and accessible Pause, Restart, Hitboxes, `N` (`N=3`), Touch toggle, and Fullscreen (with graceful fallback feedback), 100% localized in `?lang=es|en`.
+- **Full cross-increment regression & lifecycle stress (`SW-I5-04`, `SW-I5-05`, `SW-I5-06`):**
+  - Automated `30×` mount/unmount lifecycle hygiene test (controller + `input-host.ts`), `GPU_UNAVAILABLE` / `DEVICE_LOST` / `SURFACE_ERROR` error & retry coverage, `dist/` subpath/trailing-slash/MIME verification, complete bilingual key parity, and manual checklist covering desktop WebGPU, physical multitouch phone, and side-by-side comparison against original `python space-war.py`.
 
-### Out of Scope (Excluded from `I4`)
+### Out of Scope (Excluded from `I5`)
 
-- `VirtualGamepad` (`025`), `TouchInput` touch routing (`pushTouch`/`readTouches`), elevated translucent joystick (`DEV-9`) -> `I5`.
-- Phone portrait layout redesign, full `?embed=1` mobile HUD compaction, `30×` mount/unmount stress sweep, and physical multitouch / side-by-side Python comparison -> `I5`.
-- Any edits to `apps/space-war/public/sprites/*`, `apps/space-war/src/input-host.ts`, `roadmap.md`, `DEGU`, or `space_war`.
+- Audio synthesis, score/leaderboard, powerups, or gameplay changes beyond `reference.md`.
+- Any edits to `apps/space-war/public/sprites/*`, `apps/space-war/docs/roadmap.md`, `DEGU`, or `space_war`.
+- Committing, pushing, releasing, deploying, or adding CI publishing workflows.
 
 ---
 
@@ -84,106 +86,120 @@
 
 | File | Action | Purpose (Minimal Change) |
 | --- | --- | --- |
-| `apps/space-war/src/endgame.ts` | Create | Encapsulate `EndgameState`, constants (`GAMEOVER_GRAYSCALE_RATE`, letter scale `0.4 -> 0.7`, backdrop `600×300`, win `600×900`), `createEndgameState`, `updateGameOverAnimation`, `updateWinAnimation`, `buildGameOverSprites`, and `buildWinSprites`. |
-| `apps/space-war/src/player.ts` | Modify | Export `PLAYER_LEAVE_SPEED = 0.1`, `PLAYER_LEAVE_MAX_Y = 1.5`; extend `PlayerAnimKey` with `"explode"`; add `isDead: boolean` to `PlayerState`; handle 10-frame `"explode"` -> `isDead`, `DEV-3` Defeat-before-Victory priority, Victory `"fast"` upward exit (`enemiesAmount = 1` default preserving `I2`/`I3` calls), and hide player sprite once `isDead`. |
-| `apps/space-war/src/enemies.ts` | Modify | Export `ENEMY_LEAVE_SPEED = 0.15`, `ENEMY_LEAVE_MIN_Y = -1.5`; when `player.isExploding \|\| player.isDead`, finish/prune already-exploding enemies and drift surviving enemies downward (`canCollide = false`, `45 px/s`) until `y <= -1.5` without spawning or shooting. |
-| `apps/space-war/src/view-controller.ts` | Modify | Switch `ManagedView` from `setSprites` to `setSpriteGroups`; integrate `EndgameState` and two-group submission (`worldAndHud` + `banner`); keep rAF & Pause active across `"playing"`, `"defeat"`, and `"victory"` (`DEV-2`); enforce `DEV-3` priority; add zero-reload `restart()` reusing the 7 registered GPU sheets and clearing input/clock/colliders. |
-| `apps/space-war/src/i18n.ts` | Modify | Add `restartButton` (`"Restart"` / `"Reiniciar"`); update `subtitle`, `enemyCountNextRun`, `statusDefeat`, and `statusVictory` (removing `I3` interim wording and unused interim-overlay keys). |
-| `apps/space-war/src/main.ts` | Modify | Add localized Restart button to standalone panel, `?embed=1` toolbar, and Pause overlay (`mousedown` `preventDefault()`); enable Pause across all mounted phases (`DEV-2`); remove blocking `renderEndedOverlay` so WebGPU `YOU DIED` / `You Win!` banners render unobstructed. |
-| `apps/space-war/src/style.css` | Modify | Replace unused `.overlay--ended` with minimal `.overlay__actions` flex styling for the Pause overlay buttons. |
-| `apps/space-war/test/integration.test.mjs` | Modify | Add `setSpriteGroups() {}` to `createMockView` so all existing probe tests pass untouched. |
-| `apps/space-war/test/i1.test.mjs` | Modify | Add `setSpriteGroups(groups)` (flattening into `spriteCalls`) to `createFakeView` so all `I1` assertions pass untouched. |
-| `apps/space-war/test/i2.test.mjs` | Modify | Add `setSpriteGroups(groups)` (flattening into `spriteCalls`) to `createFakeView` so all `I2` assertions pass untouched. |
-| `apps/space-war/test/i3.test.mjs` | Modify | Add `setSpriteGroups(groups)` (flattening into `spriteCalls`) to `createFakeView` so all `I3` assertions pass untouched. |
-| `apps/space-war/test/i4.test.mjs` | Create | Headless deterministic unit and controller tests covering `SW-I4-01` .. `SW-I4-04`. |
-| `apps/space-war/docs/verification.md` | Modify (at closure) | Record exact automated results and pending/completed manual real-WebGPU evidence for `SW-I4-01` .. `SW-I4-04`. |
+| `apps/space-war/src/gamepad.ts` | Create | Define `SPACE_WAR_GAMEPAD_CONFIG` (`600×900`, `DEV-9` elevated joystick `[110, 740]` & Fire `[490, 740]`, translucent palette), `NEUTRAL_GAMEPAD_STATE`, and `detectDefaultTouchControls()`. |
+| `apps/space-war/src/player.ts` | Modify | Add optional `analogX?: number` / `analogY?: number` to `PlayerInputSnapshot`; export `combinePlayerInput(heldKeys, gamepad, gamepadVisible)`; apply continuous joystick acceleration, `dy > 0 -> "fast"` / `dy < 0 -> "slow"`, and idle friction in `updatePlayer`. |
+| `apps/space-war/src/input-host.ts` | Modify | Extend `InputHostSink` (`pushTouch`, `resetTouches`, `canvasPosition`, `getDrawableSize`), `CanvasInputHostOptions` (`isTouchEnabled`), and `CanvasInputHost` (`releaseTouches`); add per-`pointerId` multi-contact touch & mouse-as-contact capture/cancel routing and `document` `scroll` resync. |
+| `apps/space-war/src/view-controller.ts` | Modify | Extend `ManagedView` with `setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad`; add `touchControlsVisible` to `ControllerState`; wire `SPACE_WAR_GAMEPAD_CONFIG`, `pushTouch`, `resetTouches`, `canvasPosition`, `setTouchControlsVisible`, `toggleTouchControls`, touch-to-input fusion, and teardown cleanup. |
+| `apps/space-war/src/i18n.ts` | Modify | Add localized ES/EN touch-controls strings (`touchControlsButton`, `touchControlsLabel`, `touchControlsOn`, `touchControlsOff`); finalize `subtitle` (removing `(I4)` tag) and update `controlsHint`. |
+| `apps/space-war/src/main.ts` | Modify | Wire Touch controls toggle button (standalone + embed), `canvas[data-gamepad-visible]` attribute & `releaseTouches()` on hide, compact embed `N`/`N=3` controls, embed `shell` fullscreen target, and `detectDefaultTouchControls()` initialization. |
+| `apps/space-war/src/style.css` | Modify | Add `canvas[data-gamepad-visible] { touch-action: none; }`, wrapping non-overlapping `.embed-toolbar` + `container-type: size` exact `2:3` embed stage, touch-friendly targets, and phone portrait (`360×640`, `390×844`) zero-overflow rules. |
+| `apps/space-war/index.html` | Modify | Update fallback `<title>` from `"Space War — WebGPU Integration Probe"` to `"Space War — WebGPU Port"`. |
+| `apps/space-war/test/integration.test.mjs` | Modify | Add `setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad` stubs to `createMockView` so all existing probe tests pass untouched. |
+| `apps/space-war/test/i1.test.mjs` | Modify | Add `setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad` stubs to `createFakeView` so all `I1` tests pass untouched. |
+| `apps/space-war/test/i2.test.mjs` | Modify | Add `setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad` stubs to `createFakeView` and `pushTouch`/`resetTouches`/`canvasPosition`/`getDrawableSize` to `bindCanvasInputHost` sink tests so all `I2` tests pass untouched. |
+| `apps/space-war/test/i3.test.mjs` | Modify | Add `setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad` stubs to `createFakeView` and touch sink fields to `bindCanvasInputHost` test so all `I3` tests pass untouched. |
+| `apps/space-war/test/i4.test.mjs` | Modify | Add `setVirtualGamepad`, `setVirtualGamepadVisible`, `updateVirtualGamepad` stubs to `createFakeView` so all `I4` tests pass untouched. |
+| `apps/space-war/test/i5.test.mjs` | Create | Automated tests covering `SW-I5-01` .. `SW-I5-05` (real DEGU `createInput()` multi-contact touch tests, gamepad config & `DEV-9` clearance, touch/keyboard fusion, hide/show neutralization, `input-host` multi-pointer capture & cancel, responsive CSS/DOM contract, `DEVICE_LOST`/`SURFACE_ERROR`/30× mount/unmount lifecycle stress, and full ES/EN parity). |
+| `apps/space-war/docs/verification.md` | Modify (at closure) | Record exact automated results and manual real-WebGPU / physical-touch / original-comparison status for `SW-I5-01` .. `SW-I5-06`. |
 
 ---
 
 ## 6. Data Structures
 
-### 6.1 `endgame.ts`
+### 6.1 `gamepad.ts`
 
 ```ts
-import type { Sprite2d, Transform2d } from "@degu-gfx/core";
-import type { AnimationState } from "./animation.ts";
-import type { SpriteImageMap } from "./atlas.ts";
+import type { VirtualGamepadConfig, VirtualGamepadState } from "@degu-gfx/core";
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./config.ts";
 
-export const GAMEOVER_GRAYSCALE_RATE = 1;       // 0 -> 1 over 1.0 s
-export const GAMEOVER_LETTERS_SCALE_BASE = 0.4; // initial 240x120 px
-export const GAMEOVER_LETTERS_SCALE_MAX = 0.3;  // +0.3 -> 0.7 final (420x210 px)
-export const GAMEOVER_LETTERS_SCALE_RATE = 0.1; // 0 -> 0.3 over 3.0 s
-export const GAMEOVER_BACKDROP_SCALE_X = 2;     // 600 px logical width
-export const GAMEOVER_BACKDROP_SCALE_Y = 1;     // * ASPECT_SCALE_Y -> 300 px logical height
-export const WIN_SCALE_X = 2;                   // 600 px logical width
-export const WIN_SCALE_Y = 2;                   // 900 px logical height
+export const NEUTRAL_GAMEPAD_STATE: VirtualGamepadState = {
+  direction: [0, 0],
+  buttonDown: false,
+};
 
-export interface EndgameState {
-  grayscale: number;                // [0, 1] for SpriteGroup2d[0]
-  lettersScaleOffset: number;       // [0, 0.3] added to GAMEOVER_LETTERS_SCALE_BASE
-  gameOverBackdrop: AnimationState; // 10 frames @ 9 fps, one-shot
-  gameOverLetters: AnimationState;  // 10 frames @ 9 fps, one-shot
-  winAppear: AnimationState;        // 22 frames @ 12 fps, one-shot
+/**
+ * Logical 600x900 top-left virtual gamepad layout (DEGU 025, DEV-9).
+ * Bottom-left HUD hearts sit at y = 855 (x = 30, 75, 120); placing the
+ * joystick at (110, 740) with radius 72 keeps its bottom edge at y = 812,
+ * leaving 43 logical px vertical clearance above the heart row.
+ */
+export const SPACE_WAR_GAMEPAD_CONFIG: VirtualGamepadConfig = {
+  boardSize: [LOGICAL_WIDTH, LOGICAL_HEIGHT],
+  joystickCenter: [110, 740],
+  joystickRadius: 72,
+  knobRadius: 30,
+  deadZone: 10,
+  buttonCenter: [490, 740],
+  buttonRadius: 64,
+  palette: {
+    base: [0.14, 0.2, 0.3, 0.34],
+    knob: [0.75, 0.84, 0.96, 0.56],
+    knobActive: [0.25, 0.78, 1.0, 0.82],
+    button: [0.2, 0.55, 0.85, 0.42],
+    buttonActive: [1.0, 0.58, 0.16, 0.82],
+  },
+};
+
+export function detectDefaultTouchControls(
+  win: { matchMedia?: Window["matchMedia"] } | undefined =
+    typeof window !== "undefined" ? window : undefined,
+  nav: { maxTouchPoints?: number } | undefined =
+    typeof navigator !== "undefined" ? navigator : undefined,
+): boolean;
+```
+
+### 6.2 `player.ts` (Additive Analog Fields & Input Fusion)
+
+```ts
+export interface PlayerInputSnapshot {
+  readonly up: boolean;
+  readonly down: boolean;
+  readonly left: boolean;
+  readonly right: boolean;
+  readonly fire: boolean;
+  readonly analogX?: number;
+  readonly analogY?: number;
+}
+
+export function combinePlayerInput(
+  heldKeys: readonly string[],
+  gamepad: VirtualGamepadState,
+  gamepadVisible: boolean,
+): PlayerInputSnapshot;
+```
+
+### 6.3 `input-host.ts` (Extended Multi-Contact Sink & Host)
+
+```ts
+export interface InputHostSink {
+  pushInput(event: InputEvent): boolean;
+  pushTouch?(event: TouchInputEvent): boolean;
+  resetPointer(): boolean;
+  resetTouches?(): boolean;
+  canvasPosition?(client: InputPoint, metrics: CanvasMetrics): InputPoint | undefined;
+  getDrawableSize?(): readonly [number, number];
+  resize(width: number, height: number): void;
+  pauseForInterruption(reason: AutoPauseReason): void;
+  resetClock(): void;
+}
+
+export interface CanvasInputHostOptions {
+  // Existing fields preserved, plus:
+  readonly isTouchEnabled?: () => boolean;
+}
+
+export interface CanvasInputHost {
+  syncSize(): void;
+  syncFocus(): void;
+  focusCanvas(): void;
+  releaseTouches(): boolean;
+  dispose(): void;
 }
 ```
+*(Keeping the new sink methods optional preserves backwards compatibility for existing `i2.test.mjs`/`i3.test.mjs` host tests while `main.ts` and `i5.test.mjs` wire all of them.)*
 
-### 6.2 `player.ts` (Additive Fields for `I4`)
+### 6.4 `view-controller.ts` (Full `VirtualGamepadView` Contract)
 
-```ts
-export const PLAYER_LEAVE_SPEED = 0.1; // 30 logical px/s upward
-export const PLAYER_LEAVE_MAX_Y = 1.5;
-
-export type PlayerAnimKey = "slow" | "fast" | "hurt" | "explode";
-
-export interface PlayerState {
-  // Existing I2/I3 fields preserved:
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  animKey: PlayerAnimKey;
-  animation: AnimationState;
-  reloadTimer: number;
-  hearts: number;
-  nextBulletId: number;
-  bullets: PlayerBullet[];
-  health: number;
-  isHurted: boolean;
-  hurtTimer: number;
-  isExploding: boolean;
-  canCollide: boolean;
-  // Added in I4:
-  isDead: boolean; // initial false; set true once 10-frame "explode" finishes
-}
-```
-
-Updated signature (backwards-compatible default `enemiesAmount = 1`):
-```ts
-export function updatePlayer(
-  player: PlayerState,
-  input: PlayerInputSnapshot,
-  deltaSeconds: number,
-  enemyBullets: readonly EnemyBulletHitTarget[] = [],
-  enemiesAmount = 1,
-): void;
-```
-
-Helper exported for controller Victory transition:
-```ts
-export function enterPlayerVictoryState(player: PlayerState): void;
-```
-(Sets `player.canCollide = false` and switches `player.animKey` to `"fast"` if not already `"fast"`.)
-
-### 6.3 `enemies.ts` (Additive Constants for `I4`)
-
-```ts
-export const ENEMY_LEAVE_SPEED = 0.15; // 45 logical px/s downward
-export const ENEMY_LEAVE_MIN_Y = -1.5;
-```
-
-### 6.4 `view-controller.ts`
-
-`ManagedView` replaces `setSprites` with `setSpriteGroups`:
 ```ts
 export interface ManagedView {
   resize(width: number, height: number): void;
@@ -194,80 +210,76 @@ export interface ManagedView {
   releaseSpriteImage(image: SpriteImageId): void;
   setSpriteGroups(groups: readonly SpriteGroup2d[]): void;
   setColliderOverlays2d(worldToClip: Transform2d, overlays: readonly ColliderOverlay2d[]): void;
+  setVirtualGamepad(config: VirtualGamepadConfig | null): void;
+  setVirtualGamepadVisible(visible: boolean): void;
+  updateVirtualGamepad(changes: readonly TouchInputEvent[]): VirtualGamepadState;
   dispose(): void;
 }
-```
 
-`SpaceWarController` adds:
-```ts
-restart(): boolean;
-```
+export interface ControllerState {
+  // Existing I4 fields preserved, plus:
+  readonly touchControlsVisible: boolean;
+}
 
-`ControllerState` retains its exact `I3` shape (`status`, `phase`, `paused`, `pauseReason`, `showHitboxes`, `configuredEnemyCount`, `remainingEnemies`, `playerHealth`, `physicalSize`, `drawableSize`, `error`) so all existing consumers stay stable.
+export interface SpaceWarControllerOptions {
+  // Existing I4 fields preserved, plus:
+  readonly initialTouchControlsVisible?: boolean;
+}
+
+export interface SpaceWarController {
+  // Existing I4 methods preserved, plus:
+  pushTouch(event: TouchInputEvent): boolean;
+  resetTouches(): boolean;
+  canvasPosition(client: InputPoint, metrics: CanvasMetrics): InputPoint | undefined;
+  setTouchControlsVisible(visible: boolean): void;
+  toggleTouchControls(): void;
+}
+```
 
 ---
 
 ## 7. Public `@degu-gfx/core` API Operations and Lifecycle Order
 
 1. **Mount (`init()`):**
-   - Unchanged resource creation (`createView`, `createCamera2d([600, 900])`, `createTimeStepper()` in `"fixed"` mode, `createInput()`, 7 single-upload `registerSpriteAtlas` calls).
-   - Creates `activeBackground`, `activeEnemies`, `activePlayer`, and `activeEndgame = createEndgameState()`.
-2. **Input Handling (`pushInput(event)`):**
-   - Forward to `activeInput.push(event)` and drain `activeInput.read()`.
-   - `KeyP` (`down && !repeat`): calls `togglePause()` across **all** mounted phases (`"playing"`, `"defeat"`, `"victory"`, `DEV-2`).
-   - `Tab` (`down && !repeat`): calls `toggleHitboxes()` strictly when `status === "ready" && !paused && phase === "playing"` (preserving `SW-I3-10` & keyboard accessibility on endgames).
-   - `focus` (`focused === false`): calls `setPaused(true, "blur")` across **all** mounted phases (`DEV-2`).
-3. **Fixed-Step Simulation Order (`onAnimationFrame`, `steps.count` iterations of `dt = 1/60`):**
-   Runs whenever `status === "ready" && !paused` across `"playing"`, `"defeat"`, and `"victory"`:
-   1. Snapshot `const enemiesAmountBefore = getTotalRemainingEnemies(activeEnemies);`
-   2. `updateBackground(activeBackground, dt, random);`
-   3. `updateEnemies(activeEnemies, activePlayer, dt, random);` (normal waves while `!isExploding && !isDead`; fleeing downward + finishing active enemy explosions while `isExploding || isDead`).
-   4. `updateEnemyBullets(activeEnemies, dt);`
-   5. `updatePlayerBullets(activePlayer, dt);`
-   6. `updatePlayer(activePlayer, currentInput, dt, activeEnemies.bullets, nextPhase === "victory" ? 0 : enemiesAmountBefore);`
-   7. Endgame priority & effect advance (`DEV-2`, `DEV-3`):
-      - If `activePlayer.isExploding || activePlayer.isDead`:
-        - `nextPhase = "defeat";` (locked permanently until `restart()`)
-        - If `activePlayer.isDead`: `updateGameOverAnimation(activeEndgame, dt);`
-      - Else if `nextPhase === "victory"`:
-        - `updateWinAnimation(activeEndgame, dt);`
-      - Else if `getTotalRemainingEnemies(activeEnemies) === 0`:
-        - `nextPhase = "victory";`
-        - `enterPlayerVictoryState(activePlayer);`
-        - (Frame `0` of `winAppear` displays immediately on this draw; subsequent ticks advance `winAppear` and upward exit.)
-4. **Grouped Sprite & Collider Submission (`drawSceneWithCamera`):**
-   Inside `try { ... } finally { frame.dispose(); }`:
-   1. `view.setSceneClip(frame.clipRect);`
-   2. Build Group 0 (`worldAndHud`) in exact back-to-front order:
-      `Nebulae -> Stars -> Planets -> Enemy_Bullets -> Enemies -> Player -> Player_Bullets -> Hearts`.
-   3. Build Group 1 (`banner`):
-      - `player.isDead` -> `buildGameOverSprites(endgame, images, frame.worldToClip)` (`[backdrop, letters]`)
-      - Else `phase === "victory"` -> `buildWinSprites(endgame, images, frame.worldToClip)` (`[winSprite]`)
-      - Else -> `[]`
-   4. `view.setSpriteGroups([{ draws: worldAndHud, grayscale: player.isDead ? endgame.grayscale : 0 }, { draws: banner, grayscale: 0 }]);`
-   5. `view.setColliderOverlays2d(frame.worldToClip, showHitboxes ? buildColliderOverlays2d(player, enemies) : []);`
-   6. `view.draw();`
-5. **Zero-Reload Restart (`restart()`):**
-   - Guards `isMounted()`.
-   - `stopLoop()`, `activeTimeStepper.setPaused(false)`, `activeTimeStepper.reset()`, `previousTimestampMs = null`.
-   - `clearHeldInput()`, `activeInput.resetPointer()`, `activeInput.resetTouches()`.
-   - Re-initializes `activeBackground`, `activeEnemies` (with latest `configuredEnemyCount`), `activePlayer`, and `activeEndgame`.
-   - Reuses `activeImages` (`0` GPU upload/release calls).
-   - Resets `phase = "playing"`, `paused = false`, `pauseReason = null`, `showHitboxes = false`.
-   - Calls `applySizeAndDraw(...)` with `state.physicalSize` to draw the fresh full-color frame and schedule the loop.
+   - Creates `view` (`VirtualGamepadView`), `camera`, `timeStepper` (`"fixed"`), `input` (`TouchInput`), and registers the 7 single-upload sprite sheets.
+   - Configures the virtual gamepad once per view:
+     1. `mounted.setVirtualGamepad(SPACE_WAR_GAMEPAD_CONFIG);`
+     2. `mounted.setVirtualGamepadVisible(touchControlsVisible);`
+   - Calls `applySizeAndDraw(...)`, rendering the initial frame (sprites + colliders + virtual gamepad when visible).
+2. **Multi-Contact Pointer Handling (`input-host.ts`):**
+   - When `isTouchEnabled?.()` is `true`, both `pointerType === "touch"` and primary `pointerType === "mouse"` (`button === 0`) are treated as touch contacts (matching DEGU `025` `canvas-input.mjs`):
+     - `pointerdown`: syncs size/metrics (`origin`, `cssSize`, `drawableSize` from `sink.getDrawableSize()`), converts `[clientX, clientY]` via `sink.canvasPosition(...)`, checks point lies inside `[0, drawableWidth) × [0, drawableHeight)`, focuses canvas, calls `canvas.setPointerCapture(pointerId)` (catching `NotFoundError`), tracks `pointerId` in local `Set`, and forwards `sink.pushTouch({ type: "start", id: pointerId, position })`.
+     - `pointermove`: if `pointerId` is tracked, syncs metrics and converts coordinates; if outside drawable bounds, calls `finishTouch(pointerId, "cancel")` (affecting only that `pointerId`); otherwise forwards `sink.pushTouch({ type: "move", id: pointerId, position })`.
+     - `pointerup`: calls `finishTouch(pointerId, "end")` (releases capture for `pointerId` only and sends `{ type: "end", id: pointerId }`).
+     - `pointercancel`, `lostpointercapture`, `pointerleave`, `pointerout`: calls `finishTouch(pointerId, "cancel", name !== "lostpointercapture")` for that `pointerId` only.
+   - `document` `scroll` (`capture: true`), `window` `resize`, `ResizeObserver`, and `matchMedia` DPR change call `syncSize()`; any geometry/origin/DPR change releases touch captures and calls `sink.resetPointer()` (which resets both pointer and active touch contacts in DEGU `TouchInput`).
+   - `releaseTouches()` releases only tracked pointer captures and calls `sink.resetTouches()` without disturbing keyboard focus or held keys.
+3. **Touch-to-Gameplay Sync (`view-controller.ts`):**
+   - Helper `syncGamepadAndInput(nextHeldKeys?)` drains `activeInput.readTouches().changes`, passes them to `activeView.updateVirtualGamepad(changes)` to obtain the live `VirtualGamepadState`, and computes `currentInput = combinePlayerInput(heldKeys, currentGamepad, state.touchControlsVisible)`.
+   - Invoked immediately on `pushInput`, `pushTouch`, `resetPointer`, `resetTouches`, `setTouchControlsVisible`, `restart`, and at the start of `onAnimationFrame` before fixed-step updates.
+4. **Show/Hide Virtual Gamepad (`setTouchControlsVisible(visible)`):**
+   - Updates `state.touchControlsVisible` and emits state.
+   - If mounted:
+     - Calls `activeView.setVirtualGamepadVisible(visible)`.
+     - When hiding (`!visible`), calls `activeInput.resetTouches()` (clearing only touches in DEGU `TouchInput`, leaving `heldKeys` intact!).
+     - Calls `syncGamepadAndInput()` so `currentGamepad` is immediately neutral while keyboard input stays active.
+     - If `status === "ready"`, calls `drawSceneWithCamera(...)` so the visual gamepad toggles immediately (even when paused).
+   - `main.ts` synchronizes `canvas.toggleAttribute("data-gamepad-visible", state.touchControlsVisible && mounted)` and calls `inputHost.releaseTouches()` whenever transitioning from visible to hidden.
+5. **Restart (`restart()`):**
+   - Preserves `touchControlsVisible`, calls `clearHeldInput()`, `activeInput.resetPointer()`, `activeInput.resetTouches()`, and drains cancellations via `activeView.updateVirtualGamepad(activeInput.readTouches().changes)` so DEGU's gamepad starts at rest requiring fresh touches while keeping the 7 GPU sprite sheets untouched.
 6. **Teardown (`dispose()`):**
-   - Calls `view.setColliderOverlays2d(IDENTITY_TRANSFORM, [])` and `view.setSpriteGroups([])` before `releaseSpriteAtlas(view, images)` and `dispose()` on `input`, `timeStepper`, and `view`.
+   - Calls `view.setVirtualGamepad(null)`, `view.setColliderOverlays2d(IDENTITY_TRANSFORM, [])`, `view.setSpriteGroups([])`, `releaseSpriteAtlas(view, images)`, and `dispose()` on `input`, `timeStepper`, and `view` (idempotently).
 
 ---
 
 ## 8. Implementation Order
 
-1. **Endgame animations & sprite builders (`endgame.ts`):** Create `EndgameState`, constants, `updateGameOverAnimation`, `updateWinAnimation`, `buildGameOverSprites`, and `buildWinSprites`.
-2. **Player death explosion, `DEV-3` lock, and Victory upward exit (`player.ts`):** Add `"explode"`, `isDead`, `PLAYER_LEAVE_SPEED`/`PLAYER_LEAVE_MAX_Y`, `enterPlayerVictoryState`, update `updatePlayer` and `buildPlayerSprites`.
-3. **Enemy downward flee on player death (`enemies.ts`):** Add `ENEMY_LEAVE_SPEED`/`ENEMY_LEAVE_MIN_Y` and implement downward drift + finishing active enemy explosions when `player.isExploding || player.isDead`.
-4. **Controller grouped sprites, `DEV-2`/`DEV-3` loop, and `restart()` (`view-controller.ts`):** Migrate `ManagedView` to `setSpriteGroups`, wire `EndgameState`, enable rAF & Pause across all mounted phases, enforce Defeat-over-Victory lock, and implement zero-reload `restart()`.
-5. **Localized UI & Restart controls (`i18n.ts`, `main.ts`, `style.css`):** Add Restart button (standalone, embed toolbar, Pause overlay), enable Pause in endgames, remove blocking `.overlay--ended`, and update ES/EN strings.
-6. **Existing test mock alignment & `I4` test suite (`integration.test.mjs`, `i1.test.mjs`, `i2.test.mjs`, `i3.test.mjs`, `i4.test.mjs`):** Add `setSpriteGroups` to existing fake views, write full headless deterministic tests for `SW-I4-01`..`SW-I4-04`, run `typecheck`/`build`/`test`/preview checks, and update `verification.md`.
+1. **Gamepad config & default touch detection (`gamepad.ts`):** Create `SPACE_WAR_GAMEPAD_CONFIG`, `NEUTRAL_GAMEPAD_STATE`, and `detectDefaultTouchControls()`.
+2. **Analog + keyboard input fusion (`player.ts`):** Extend `PlayerInputSnapshot`, export `combinePlayerInput`, and update `updatePlayer` for continuous `[ax, ay]` movement, thruster switching (`dy > 0` / `dy < 0`), and idle friction without altering keyboard behavior.
+3. **Multi-contact pointer/touch host adapter (`input-host.ts`):** Add per-`pointerId` touch & desktop mouse-as-contact capture/cancel routing, `scroll` capture resync, and `releaseTouches()`.
+4. **Controller `VirtualGamepad` integration (`view-controller.ts`):** Extend `ManagedView` and `SpaceWarController`, configure `SPACE_WAR_GAMEPAD_CONFIG`, wire `pushTouch`/`resetTouches`/`canvasPosition`/`setTouchControlsVisible`/`toggleTouchControls`, and clean up on `restart()` and `dispose()`.
+5. **Localized UI, embed compaction, and phone portrait layout (`i18n.ts`, `main.ts`, `style.css`, `index.html`):** Add Touch toggle (standalone & embed), `data-gamepad-visible` -> `touch-action: none`, compact non-overlapping embed toolbar with `N`/`N=3`, `container-type: size` exact `2:3` embed framing, embed `shell` fullscreen, and portrait phone zero-overflow styling.
+6. **Existing test mock alignment & `I5` test suite (`integration.test.mjs`, `i1.test.mjs`..`i4.test.mjs`, `i5.test.mjs`):** Add the 3 `VirtualGamepadView` methods to existing mock views, write comprehensive `SW-I5-01`..`SW-I5-05` tests (including real DEGU `createInput()` multi-contact tests and 30× lifecycle stress), run `typecheck`/`build`/`test`/preview checks, and update `verification.md`.
 
 ---
 
@@ -275,66 +287,60 @@ restart(): boolean;
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| **`setSpriteGroups` `grayscale` float rounding out of `[0, 1]`** | DEGU throws `INVALID_SPRITE_GROUP` if `grayscale` is nonfinite, `< 0`, or `> 1`. | Clamp strictly with `Math.min(1, Math.max(0, ...))` inside `updateGameOverAnimation` and guard Group 1 to literal `0`; assert bounds `[0, 1]` on every tick in `SW-I4-01`. |
-| **Simultaneous last-enemy kill + player 3rd hit (`DEV-3`)** | Shorter 9-frame enemy explosion (`45` ticks) finishes before 10-frame player explosion (`67` ticks), resurrecting a 0-heart player into Victory. | Check `player.isExploding \|\| player.isDead` **before** `enemiesAmount === 0` in both `updatePlayer` and `view-controller.ts`; test both same-tick and overlapping-explosion races explicitly in `SW-I4-03`. |
-| **Pause fails to freeze endgames (`DEV-2`)** | Grayscale, `YOU DIED`, or `You Win!` keep advancing when paused. | Drive all endgame updates exclusively inside the `activeTimeStepper.advance()` fixed-step loop and allow `setPaused`/`KeyP`/blur/hidden across all mounted phases; test pausing mid-Defeat and mid-Victory in `SW-I4-03`. |
-| **DOM overlay obscures WebGPU `YOU DIED` / `You Win!`** | Residual `I3` `.overlay--ended` covers the colored GPU banners. | Remove `renderEndedOverlay` and keep `overlay.hidden = true` whenever `status === "ready" && !paused`; place Restart in the standalone panel, embed toolbar, and Pause overlay. |
-| **Clicking Restart blurs canvas and auto-pauses the new run** | `blur` fires on `mousedown` and pauses the freshly restarted match. | Call `event.preventDefault()` on Restart `mousedown` (matching Pause & Hitboxes) and call `inputHost.focusCanvas()` after `controller.restart()` when `ready`. |
-| **Leaked state or GPU re-uploads on repeated Restart (`SW-I4-04`)** | Stale `enemy0SavedIndex`, `enemy2CanInteract`, `grayscale`, `lettersScaleOffset`, held keys, or duplicate `registerSpriteImage` calls break subsequent runs. | Recreate `BackgroundState`, `EnemySystemState`, `PlayerState`, and `EndgameState` cleanly, clear `TouchInput` (`cancel`, `resetPointer`, `resetTouches`) + `TimeStepper.reset()`, reuse `activeImages`, and assert exact invariants across 5 consecutive restarts (including changing `N`) in `SW-I4-04`. |
-| **Existing `I1`–`I3` fake views lack `setSpriteGroups`** | Switching `view-controller.ts` to `setSpriteGroups` breaks existing unit tests. | Add `setSpriteGroups(groups)` (flattening `groups.flatMap((g) => g.draws)` into `spriteCalls`) to all 4 existing test files without weakening a single existing assertion. |
+| **Virtual joystick obscures bottom-left HUD hearts (`DEV-9`)** | Players cannot read remaining lives on mobile. | Position joystick at `[110, 740]` (`r = 72`, bottom edge `812`) with translucent palette (`alpha 0.34–0.56`), keeping all 3 hearts at `y = 855` (`43` logical px below) unobstructed; assert bounds, disjointness, and clearance in `SW-I5-01`. |
+| **Hiding gamepad drops held keyboard keys or fails to ignore lingering fingers (`SW-I5-02`)** | Desktop/hybrid players lose `D`+`Space` movement or old touches leak back on re-show. | Use `activeInput.resetTouches()` (never `cancel`/`focus(false)`) and `mousedown` `preventDefault()` on the Touch toggle button; call `inputHost.releaseTouches()` on hide; verify with real `@degu-gfx/core` `createInput()` in `SW-I5-02`. |
+| **Browser scroll/zoom hijacks touch drags on mobile** | Dragging joystick scrolls the page instead of steering the ship. | Toggle `data-gamepad-visible` on `canvas` strictly when the gamepad is mounted & visible, paired with `canvas[data-gamepad-visible] { touch-action: none; }` (exact DEGU `025` rule); restore normal scrolling when hidden. |
+| **Multi-touch cancellation leaks across fingers (`SW-I5-01`)** | Lifting or cancelling Fire stops joystick movement (or vice versa). | Track each `pointerId` independently in a `Set`, call `releasePointerCapture(pointerId)` and `pushTouch({ type: "end" \| "cancel", id: pointerId })` per ID only, and verify concurrent 2-finger sequences with real DEGU `createInput()`. |
+| **Embed toolbar overlaps enemies or overflows on `360×640` phones (`SW-I5-03`)** | Controls clip off-screen or cover Enemy 0/1/2 spawns. | Move `.embed-toolbar` into a compact wrapping flex bar above `.stage-wrap` and size `.shell--embed .stage` with `container-type: size` (`100cqi`/`100cqb`) so `2:3` framing and all controls fit with zero overflow. |
+| **Stale listeners or leaked GPU resources across repeated mount/unmount (`SW-I5-05`)** | Memory/event leak after retries or SPA/iframe lifecycles. | Bind all `input-host.ts` listeners to one `AbortController` + `ResizeObserver.disconnect()`; call `setVirtualGamepad(null)`, `setColliderOverlays2d(..., [])`, `setSpriteGroups([])`, and `releaseSpriteAtlas` on teardown; verify with a `30×` mount/unmount stress test. |
+| **Existing `I1`–`I4` fake views lack `VirtualGamepadView` methods** | Calling `setVirtualGamepad` / `setVirtualGamepadVisible` / `updateVirtualGamepad` breaks earlier unit tests. | Add the 3 methods to existing test mocks in `integration.test.mjs` and `i1..i4.test.mjs` without altering any existing assertion. |
 
 ---
 
 ## 10. Test Cases by Verification ID
 
-### New `I4` Tests (`apps/space-war/test/i4.test.mjs`)
+### New `I5` Tests (`apps/space-war/test/i5.test.mjs`)
 
-- **`SW-I4-01` (Defeat sequence — player explosion, enemy downward exit, 1 s grayscale, colored `YOU DIED`):**
-  - Drive a mounted controller with surviving enemies until the player takes their 3rd hit (`health === 0`).
-  - Assert 3rd heart is removed (`hearts === 0`), `player.canCollide === false`, `player.isExploding === true`, `player.isDead === false`, `phase === "defeat"`, Group 0 `grayscale === 0`, and Group 1 banner is `[]` during the 10-frame player explosion (`9 fps`, ~`67` ticks).
-  - Assert surviving enemies stop firing (`0` new enemy bullets), set `canCollide = false` (zero overlays when hitboxes enabled), and drift downward at exact `ENEMY_LEAVE_SPEED * ASPECT_SCALE_Y` (`45 px/s`) stopping at `y <= -1.5`.
-  - Advance past 10-frame explosion completion (`>= 67` ticks): assert `player.isDead === true`, player sprite disappears from Group 0, and `updateGameOverAnimation` begins.
-  - Advance `>= 4.5 s` (`>= 270` ticks) after `isDead`:
-    - Assert Group 0 `grayscale` ramps monotonically from `0` to `1` over `1.0 s` (`60` ticks, within `±1` tick) and stays clamped at `1`.
-    - Assert Group 1 ALWAYS has `grayscale === 0` and contains `[backdrop, letters]` with `images.gameover`, `filter: "nearest"`, `alpha: "blend"`.
-    - Assert backdrop plays 10 frames (`9 fps`, holds frame 9) at `600×300` logical px (`[2, 2/3]` NDC).
-    - Assert `YOU DIED` letters play 10 frames (`9 fps`, holds frame 9) while growing linearly from `0.4` (`240×120` px) to `0.7` (`420×210` px) over `3.0 s` (`180` ticks, within `±1` tick) and clamping at `0.7`.
-    - Assert `0` shader/texture re-registrations occur (GPU image count stays `7`).
-- **`SW-I4-02` (Victory sequence — explosion completion gate, `"fast"` upward exit, 22-frame `You Win!`):**
-  - Launch with `N = 3`, hit all `3` enemies, and verify that while the final enemy is still playing its 9-frame explosion (`ticks 1..44`), `phase` stays `"playing"` and Group 1 banner stays `[]`.
-  - Once the final enemy's 9-frame explosion completes (`remainingEnemies === 0`), assert `phase === "victory"`, `player.canCollide === false`, `player.animKey === "fast"`, Group 0 `grayscale === 0`, and Group 1 (`grayscale: 0`) renders `ATLAS_CLIPS.winAppear` (`images.win`) filling `600×900` logical px (`[2, 2]` NDC).
-  - Advance `>= 3.0 s` (`180` ticks) and verify:
-    - Player moves upward at exact `PLAYER_LEAVE_SPEED * ASPECT_SCALE_Y` (`30 px/s`) and stops once `y >= 1.5` (tested to completion).
-    - `You Win!` advances through all `22` frames (`0..21`) at `12 fps` (`~110` ticks, within `±1` tick) and holds frame `21` thereafter.
-- **`SW-I4-03` (`DEV-2` pause freezes endgames & `DEV-3` Defeat-over-Victory priority lock):**
-  - **(a) `DEV-3` simultaneous explosion race:** Put the last enemy into its 9-frame explosion (`45` ticks) and deliver the player's 3rd fatal hit (`10`-frame explosion, `67` ticks) both on the exact same tick and `1` tick later. Advance past tick `45` (when `remainingEnemies` drops to `0`) through tick `140`: assert `phase` stays `"defeat"`, player never switches to `"fast"` or moves upward, `You Win!` never appears, and after tick `67` `player.isDead === true` transitions cleanly to grayscale + `YOU DIED`.
-  - **(b) `DEV-2` pause mid-Defeat & mid-Victory:**
-    - Mid-Defeat grayscale (`grayscale ≈ 0.5`, `lettersScaleOffset` mid-growth): press `P` (via `KeyP` input), advance `3.0 s` wall-clock -> assert `0` steps executed, `grayscale`, backdrop frame, letters frame, and `lettersScaleOffset` change by exactly `0`; press `P` again -> resumes cleanly to `grayscale === 1` and `scale === 0.7` with zero catch-up jump.
-    - Mid-Victory (`You Win!` mid-playback, player mid-ascent): press `P` (and also test `blur` auto-pause), advance `3.0 s` -> assert `0` change in `winAppear` frame index or player `y`; resume -> finishes `You Win!` cleanly.
-- **`SW-I4-04` (`ENH-01` zero-reload Restart across all states & 5× repeat with changing `N`):**
-  - Trigger `controller.restart()` from all four states:
-    1. Active mid-wave combat while hurt (`health = 2`, `isHurted = true`, active bullets, non-zero `enemy0SavedIndex` / `enemy2CanInteract`, hitboxes enabled),
-    2. Paused state (`paused = true`, `pauseReason = "manual"`),
-    3. Mid-Defeat grayscale & `YOU DIED` (`isDead = true`, `grayscale > 0`, `lettersScaleOffset > 0`),
-    4. Post-Victory (`phase = "victory"`, `winAppear.isFinished = true`, player off-screen).
-  - Repeat `5` consecutive restarts changing `N` (`15 -> 3 -> 6 -> 7 -> 5`), asserting after every restart:
-    - `status === "ready"`, `phase === "playing"`, `paused === false`, `pauseReason === null`, `showHitboxes === false`.
-    - `playerHealth === 3`, 3 hearts rendered, player at `(0, -0.5)` with `"slow"` animation, `0` bullets.
-    - Group 0 `grayscale === 0`, Group 1 banner `[]`, collider overlays `[]`.
-    - `remainingEnemies === N`, fresh waves respecting `COR-01`/`DEV-7`, `enemy0SavedIndex === 0`, `enemy2CanInteract === false`.
-    - `TimeStepper` reset (zero catch-up ticks on first post-restart frame), held keys & touches cleared (`resetTouches` / `resetPointer` / `cancel` invoked).
-    - Total `registerSpriteImage` calls remains strictly `7` and `releaseSpriteImage` remains `0` across all 5 restarts (zero GPU re-upload or leak).
-  - Also verify `controller.restart()` returns `false` safely when `idle` or `disposed`, and verify ES/EN key parity for `restartButton` and updated `I4` strings (`integration.test.mjs`).
+- **`SW-I5-01` (Concurrent multitouch joystick + Fire, independent cancellation, dead zone, and `DEV-9` heart clearance):**
+  - Validate `SPACE_WAR_GAMEPAD_CONFIG` satisfies every DEGU `025` constraint (finite float32, positive board `[600, 900]`, `0 < knobRadius < joystickRadius`, `0 <= deadZone < joystickRadius`, RGBA in `[0, 1]`, both zones inside board, disjoint zones) AND `DEV-9` vertical clearance (`joystickCenter[1] + joystickRadius <= 820 < 855`).
+  - Using the **real** `@degu-gfx/core` `createInput()` (`TouchInput`) wired to a faithful `VirtualGamepad` mock view inside `createSpaceWarController`:
+    - Finger 1 starts inside joystick and drags up-right (outside dead zone) while Finger 2 starts inside Fire -> assert simultaneous continuous ship movement (`vx > 0`, `vy > 0`, `"fast"` animation) and continuous player bullet firing.
+    - Verify dead zone produces exact `[0, 0]` direction (ship decelerates via `PLAYER_FRICC`), and outer drag clamps direction length `<= 1`.
+    - Release/cancel Finger 2 while keeping Finger 1 active -> Fire stops immediately while joystick steering continues uninterrupted.
+    - Re-press Fire with Finger 3, then cancel Finger 1 while keeping Finger 3 -> joystick neutralizes while Fire stays active.
+  - Test `bindCanvasInputHost` with concurrent multi-pointer events (`pointerType: "touch"` with two `pointerId`s, plus desktop `pointerType: "mouse"` primary contact when touch controls are enabled): verify independent `setPointerCapture`/`releasePointerCapture`, `NotFoundError` capture safety, out-of-bounds/leave/cancel affects only the target `pointerId`, and `scroll` resyncs origin & resets mapping.
+- **`SW-I5-02` (Show/hide neutralization, keyboard preservation, and fresh-start requirement):**
+  - Using real `@degu-gfx/core` `createInput()`: hold keyboard `KeyD` + `Space` AND hold virtual joystick (finger 1) + Fire (finger 2).
+  - Call `controller.setTouchControlsVisible(false)` and `inputHost.releaseTouches()`:
+    - Assert `setVirtualGamepadVisible(false)` called, `resetTouches()` called, touch pointer captures released, touch state neutralized, and keyboard `KeyD` + `Space` remain held and keep moving right + shooting!
+  - Move lingering finger 1 while hidden -> ignored.
+  - Call `controller.setTouchControlsVisible(true)` and move lingering finger 1 again -> still ignored (requires fresh start).
+  - Start fresh finger 3 inside joystick (with keyboard released) -> joystick responds immediately.
+  - Verify `combinePlayerInput`: keyboard movement overrides joystick when held; Fire combines via OR (`kbFire || buttonDown`); `dy < 0` switches `"fast" -> "slow"`.
+- **`SW-I5-03` (Narrow/phone portrait layout & responsive contract):**
+  - Verify `detectDefaultTouchControls` across coarse-pointer / `maxTouchPoints > 0` (returns `true`) vs desktop fine-pointer / `maxTouchPoints === 0` (returns `false`).
+  - Static contract check on `apps/space-war/src/style.css` and `apps/space-war/src/main.ts`:
+    - `canvas[data-gamepad-visible]` applies `touch-action: none`.
+    - `.shell--embed .stage-wrap` uses `container-type: size` and `2:3` `cqi`/`cqb` framing; `.embed-toolbar` wraps cleanly (`flex-wrap: wrap`) with `Touch`, `Hitboxes`, `Pause`, `Restart`, `N` (`N=3`), and `Fullscreen` controls.
+    - Narrow mobile media rules (`<= 820px` / `<= 480px`) exist without fixed widths exceeding `360px` and with touch-friendly button sizing.
+- **`SW-I5-04` (Embed integration, bilingual ES/EN parity, and `dist/` subpath contract):**
+  - Verify complete ES/EN key parity and non-empty distinct translations for all new `I5` keys (`touchControlsButton`, `touchControlsLabel`, `touchControlsOn`, `touchControlsOff`, updated `subtitle` without `(I4)` tag, updated `controlsHint`).
+  - Re-verify `tests/dist.test.mjs` preview server checks (`/space-war` -> `301 /space-war/`, `/space-war?embed=1&lang=es` -> `301 /space-war/?embed=1&lang=es`, relative `./assets/` & `./sprites/`, `application/wasm` & `image/png` MIME types).
+- **`SW-I5-05` (Error diagnostics & `30×` mount/unmount lifecycle stress):**
+  - Verify `GPU_UNAVAILABLE`, `DEVICE_LOST` (both during `init()` and mid-frame `draw()`), and `SURFACE_ERROR` (during `resize()` / `draw()`) transition cleanly to `status === "error"` with exact `error.code`, clean up active resources without uncaught rejections, and recover cleanly on `init()` retry.
+  - Run `30` consecutive `init()` -> frame tick -> `pushTouch()` -> `dispose()` cycles on `createSpaceWarController`: assert `registerSpriteImage === 210` (`7 × 30`), `releaseSpriteImage === 210`, `setVirtualGamepad(null) === 30`, `view.dispose() === 30`, `timeStepper.dispose() === 30`, `input.dispose() === 30`, and `cameraFrame.dispose === cameraFrame.created`.
+  - Run `30` consecutive `bindCanvasInputHost()` -> events -> `dispose()` cycles on a mock DOM target tracking `addEventListener`/`removeEventListener` and `ResizeObserver.observe`/`disconnect`: assert net leaked listeners `=== 0` and net active observers `=== 0`.
 
 ### Previous-Increment Regression Checks
 
-Verify bootstrap, `I1`, `I2`, and `I3` guarantees remain unbroken:
+Verify bootstrap and `I1`–`I4` guarantees remain unbroken alongside `I5`:
 
-1. **Package & boundary isolation (`tests/package.test.mjs`):** Exact `@degu-gfx/core@0.1.0-rc.1` pin and lockfile integrity; zero sibling repo / internal `dist/` / `file:` / raw Wasm imports across all `apps/space-war/src/*.ts` files (including new `endgame.ts`).
+1. **Package & boundary isolation (`tests/package.test.mjs`):** Exact `@degu-gfx/core@0.1.0-rc.1` pin and lockfile integrity; zero sibling repo / internal `dist/` / `file:` / raw Wasm imports across all `apps/space-war/src/*.ts` files (including new `gamepad.ts`).
 2. **Production bundle & subpath contract (`tests/dist.test.mjs`):** `dist/index.html` links `./space-war/` without game JS/Wasm; `dist/space-war/` has relative `./assets/...`, 1 `.wasm`, 0 `.tgz`, 0 private paths, all 7 untouched PNGs byte-identical; preview server enforces `/space-war` -> `301 /space-war/` preserving query params, serves `application/wasm` & `image/png`, and blocks traversal.
-3. **Probe shell & `I1` contracts (`integration.test.mjs`, `i1.test.mjs`):** `parsePageOptions` / `buildModeSearch`, `resolveAssetUrl`, 100% ES/EN key parity, `computePhysicalSize`, explicit `init()`, error/retry recovery (`GPU_UNAVAILABLE`, `TEXTURE_LOAD_FAILED`, `INVALID_TEXTURE`), mid-fetch abort, idempotent `dispose()`, black clear `[0, 0, 0, 1]`, `Camera2d([600, 900])` + `setSceneClip` + 1:1 `frame.dispose()`, 7 single-upload sheets & 295 `PixelRect` bounds, and 3-layer `1 : 2 : 4` parallax recycling.
+3. **Probe shell & `I1` contracts (`integration.test.mjs`, `i1.test.mjs`):** `parsePageOptions`/`buildModeSearch`, `resolveAssetUrl`, 100% ES/EN key parity, `computePhysicalSize`, explicit `init()`, error/retry recovery (`GPU_UNAVAILABLE`, `TEXTURE_LOAD_FAILED`, `INVALID_TEXTURE`), mid-fetch abort, idempotent `dispose()`, black clear `[0, 0, 0, 1]`, `Camera2d([600, 900])` + `setSceneClip` + 1:1 `frame.dispose()`, 7 single-upload sheets & 295 `PixelRect` bounds, and 3-layer `1 : 2 : 4` parallax recycling.
 4. **`I2` contracts (`i2.test.mjs`):** Fixed 60 Hz equivalence across 60/120/144 Hz + `250 ms` -> `6`-step clamp (`SW-I2-01`), player physics/bounds/`DEV-4`/`DEV-8` (`SW-I2-02`), held-`Space` shooting (`SW-I2-03`), 3 blue hearts HUD (`SW-I2-04`), manual pause & `COR-02` `P`-release fix (`SW-I2-05`, `SW-I2-06`), visibility/blur/`pagehide`/zero-size auto-pause (`SW-I2-07`), and `Esc` keyboard exit (`SW-I2-08`).
 5. **`I3` contracts (`i3.test.mjs`):** `N = 3, 5, 6, 7, 11, 12, 13` wave spawning & `COR-01`/`DEV-7` guard (`SW-I3-01`..`04`), Enemy 2 `DEV-1` zero-division guard (`SW-I3-05`), Enemy 0/1/2 patterns (`SW-I3-06`..`08`), aspect-corrected collisions/explosions/hurt i-frames/layer order (`SW-I3-09`), `Tab` + DOM `DEV-6` active-only hitboxes & `Esc` -> `Tab` freedom (`SW-I3-10`), and `N` validation (`SW-I3-11`).
+6. **`I4` contracts (`i4.test.mjs`):** Defeat 10-frame explosion -> enemy flee -> 1 s linear-RGB grayscale + colored growing `YOU DIED` (`SW-I4-01`), Victory `"fast"` upward exit + 22-frame `You Win!` (`SW-I4-02`), `DEV-2` pause in endgames & `DEV-3` Defeat-over-Victory lock (`SW-I4-03`), and `ENH-01` zero-reload Restart across 5 cycles with `0` GPU sheet re-uploads (`SW-I4-04`).
 
 ---
 
@@ -349,41 +355,40 @@ npm.cmd run typecheck
 # 2. Production build (updates dist/index.html and dist/space-war/ only)
 npm.cmd run build
 
-# 3. Full automated test suite (package, dist, integration probe, I1, I2, I3, and new I4 tests)
+# 3. Full automated test suite (package, dist, integration probe, I1, I2, I3, I4, and new I5 tests)
 npm.cmd test
 
-# 4. Serve built dist/ locally for manual real-WebGPU verification under /space-war/
+# 4. Serve built dist/ locally for manual real-WebGPU, mobile, embed, and side-by-side verification
 npm.cmd run preview
 ```
 
 ---
 
-## 12. Real-WebGPU Manual Visual Checklist and Expected Results
+## 12. Real-WebGPU Manual Visual & Physical-Device Checklist
 
-Open `http://127.0.0.1:4173/space-war/` (and `?embed=1&lang=es`) in a WebGPU-enabled browser after running `npm.cmd run build` and `npm.cmd run preview`:
+Open `http://127.0.0.1:4173/space-war/` (and `?embed=1`, `?lang=es`, `?lang=en`) in a WebGPU-enabled desktop browser and on a physical multitouch WebGPU phone/tablet after running `npm.cmd run build` and `npm.cmd run preview`:
 
 | # | Check | Action | Expected Result |
 | --- | --- | --- | --- |
-| 1 | **Previous-increment regression (`I1`–`I3`)** | Open `/` -> `./space-war/`; toggle `ES` / `EN`; initialize WebGPU; fly (`WASD`), shoot (`Space`), test `A` + `P` pause/resume, toggle `Tab` hitboxes, press `Esc` then `Tab`, verify `N` validation. | Black `600×900` frame, `1 : 2 : 4` parallax, 7 PNG fetches total in DevTools Network, smooth 60 Hz feel, `COR-02` intact, crisp green active-only hitboxes, `Esc` exits focus cleanly, and all ES/EN labels match (no "interim" text). |
-| 2 | **Defeat sequence (`SW-I4-01`, `DEV-5`)** | Let enemy bullets hit the ship 3 times while enemies remain alive on screen. | 3rd heart disappears; ship plays 10-frame pixel explosion (`9 fps`) and vanishes; surviving enemies stop shooting and drift downward off the bottom edge; entire spacefield smoothly desaturates from color to grayscale over ~`1 s` with zero stutter; centered dark band fades in and red `YOU DIED` fades in and grows (`0.4 -> 0.7` over ~`3 s`) in **full vibrant color** unobstructed by any DOM modal. |
-| 3 | **Victory sequence (`SW-I4-02`)** | Select `N = 3`, start/restart, destroy all 3 orange enemies, and wait `>= 3 s`. | Victory triggers only after the 3rd enemy's 9-frame explosion completes; player switches to `"fast"` thruster and drifts straight out the top edge; full-frame golden `You Win!` plays smoothly (`22` frames @ `12 fps`) and holds its final frame unobstructed over the full-color spacefield. |
-| 4 | **Pause during endgames (`SW-I4-03`, `DEV-2`)** | Press `P` (or click Pause) midway through Defeat grayscale/`YOU DIED` growth and again midway through Victory `You Win!`; wait `2–3 s`; press `P` or Resume. | Background, fleeing/exiting ship, grayscale fade, `YOU DIED` growth, and `You Win!` playback all freeze completely while paused and continue seamlessly from the exact paused frame on resume. |
-| 5 | **Zero-reload Restart (`SW-I4-04`, `ENH-01`)** | Click **Restart** (standalone panel, `?embed=1` toolbar, and Pause overlay) from active hurt combat, paused state, Defeat, and Victory, changing `N` (`3`, `6`, `7`, `15`) across 5 consecutive runs; watch DevTools Network tab. | Each restart immediately launches a fresh full-color run with 3 hearts, ship at `(0, -0.5)`, updated `N` waves, cleared hitboxes/grayscale/banners, zero page reload, and **zero** duplicate PNG fetches or console errors. |
+| 1 | **Virtual gamepad & `DEV-9` heart clearance (`SW-I5-01`)** | Toggle **Touch / Táctil** on (or open on a phone where it starts enabled). Inspect bottom-left hearts vs joystick. Drag joystick with thumb 1 while holding Fire with thumb 2; lift thumb 2 while dragging thumb 1; lift thumb 1 while holding thumb 2. (Also test mouse-as-contact on desktop.) | Translucent joystick sits cleanly above the 3 bottom-left hearts (`y = 740` vs hearts at `y = 855`) so all 3 hearts remain continuously legible; simultaneous smooth analog steering + continuous fire works; active knob/button highlight tracks each finger; lifting/cancelling one finger never disrupts the other; page never scrolls while dragging on the canvas. |
+| 2 | **Hide/show neutralization & keyboard preservation (`SW-I5-02`)** | Hold `D` + `Space` on keyboard while also holding touch controls; click/tap **Touch / Táctil** off; move existing finger; toggle **Touch / Táctil** back on; start a fresh press. | Hiding immediately removes the gamepad overlay, cancels touch controls, restores normal page touch-scrolling, and keeps `D` + `Space` moving right and shooting uninterrupted; lingering finger is ignored after re-showing until lifted and pressed anew. |
+| 3 | **Phone portrait & `?embed=1` layout (`SW-I5-03`, `SW-I5-04`)** | Inspect standalone and `?embed=1` at `360×640` and `390×844` (portrait phone & narrow desktop window) in both `?lang=es` and `?lang=en`; test Fullscreen toggle (and unsupported fallback if available) and trailing-slash redirect `/space-war?embed=1&lang=es`. | Zero horizontal overflow; `2:3` playfield fits cleanly with no aspect distortion; Pause, Restart, Hitboxes, `N` (`N=3`), Touch toggle, and Fullscreen are reachable with comfortable tap targets and zero overlap over enemies; all labels match `?lang=es\|en` cleanly (no `(I4)` text). |
+| 4 | **WebGPU unavailable & recovery (`SW-I5-05`)** | Open in a context with WebGPU disabled (or unsupported browser), then retry in a WebGPU-enabled window; trigger repeated Dispose -> Initialize WebGPU cycles. | Actionable localized ES/EN `GPU_UNAVAILABLE` diagnostics and Retry button appear cleanly; repeated mount/unmount cycles keep rendering crisply with zero console errors or duplicated network fetches. |
+| 5 | **Full `I1`–`I4` regression & original side-by-side (`SW-I5-06`)** | Run original `cd code && python space-war.py 3` (plus `N = 6`, `7`) alongside `dist/space-war/` in WebGPU browser. Compare parallax `1:2:4`, ship inertia & `Space` cadence, `A` + `P` pause/resume (`COR-02`), `N = 6` wave count (`COR-01`), Enemy 0/1/2 patterns, `Tab` hitboxes (`DEV-6`), `Esc` exit, 1 s grayscale + colored `YOU DIED`, `You Win!`, pause in endgames (`DEV-2`), and Restart (`ENH-01`). | Visual layering, scroll speeds, physics feel, combat patterns, hitboxes, and endgames match within [verification.md §3](./verification.md#3-justified-tolerances), with all 3 core corrections (`COR-01`..`03`) and approved deviations (`DEV-1`..`09`) behaving cleanly. |
 
 ---
 
 ## 13. Implementation Closure (Approved)
 
-- **State:** `I4` completed and approved (implemented from `67d722330aeeaa2f669b454ec3b97ee98f4ea1b5` with `@degu-gfx/core@0.1.0-rc.1`). `I5` has not started.
-- **Automated checks passed (simulated/headless Node — no real WebGPU):**
+- **State:** `I5` completed and approved (implemented from `642ccbd260bdc0a041dd7dc43ed007a46d09766c` with `@degu-gfx/core@0.1.0-rc.1`). All five roadmap increments (`I1`–`I5`) are complete. No commits or deploys were made.
+- **Files created/updated:**
+  - Created: `apps/space-war/src/gamepad.ts`, `apps/space-war/test/i5.test.mjs`.
+  - Modified: `apps/space-war/src/player.ts`, `apps/space-war/src/input-host.ts`, `apps/space-war/src/view-controller.ts`, `apps/space-war/src/i18n.ts`, `apps/space-war/src/main.ts`, `apps/space-war/src/style.css`, `apps/space-war/index.html`, mock views in `apps/space-war/test/{integration,i1,i2,i3,i4}.test.mjs`, and docs `apps/space-war/docs/{verification,roadmap,active}.md`.
+- **Automated results (headless Node — no real WebGPU or Wasm `fetch("file://...")`):**
   - `npm.cmd run typecheck`: exit `0`.
-  - `npm.cmd run build`: exit `0` (`dist/index.html` + `dist/space-war/`: `degu_web_bg-DWuOnQSd.wasm`, `index-EO2u0Us6.css`, `degu_web-DRYY5zvo.js`, `index-BSkXKHOZ.js`).
-  - `npm.cmd test`: `43 / 43` passed (`0` fail, `0` skipped) covering `SW-I4-01`..`SW-I4-04` (`apps/space-war/test/i4.test.mjs`) and all bootstrap/`I1`/`I2`/`I3` regressions (`tests/package.test.mjs`, `tests/dist.test.mjs`, `integration.test.mjs`, `i1.test.mjs`, `i2.test.mjs`, `i3.test.mjs`).
-  - Preview server route probe (`scripts/preview.mjs` against `dist/`): `/space-war` `301 /space-war/`, `/space-war?embed=1&lang=es` `301 /space-war/?embed=1&lang=es`, `/space-war/` `200 text/html; charset=utf-8` (relative `./assets/`), all 7 `/space-war/sprites/*.png` `200 image/png`.
-- **Key implementation notes:**
-  - `view-controller.ts` submits two sprite groups via `setSpriteGroups`: Group 0 (`worldAndHud`, `grayscale ∈ [0, 1]`) and Group 1 (`banner`, `grayscale: 0`), clearing with `setSpriteGroups([])` on `dispose()`.
-  - `player.ts` replaces `resetAnimation` with clip-aware `AnimationState` creation in `setPlayerAnimation` so `"explode"` uses its exact `10` frames @ `9 fps` one-shot spec.
-  - `enemies.ts` lets already-exploding enemies finish/prune while surviving enemies drop `canCollide = false` and drift downward at `ENEMY_LEAVE_SPEED = 0.15` (`45 px/s`) until `y <= -1.5`.
-  - `main.ts` removes the `I3` blocking `.overlay--ended` so colored WebGPU `YOU DIED` / `You Win!` banners display unobstructed, enables Pause across all mounted phases (`DEV-2`), and adds localized **Restart / Reiniciar** to the standalone panel, `?embed=1` toolbar, and Pause overlay.
-- **Manual real-WebGPU verification:** Approved by developer on 2026-12-28 (`SW-I4-01`..`SW-I4-04`, including `I1`–`I3` regression). Ready to plan `I5` when requested.
+  - `npm.cmd run build`: exit `0` (`dist/index.html` + `dist/space-war/`: `degu_web_bg-DWuOnQSd.wasm`, `index-BvQnb-FZ.css`, `degu_web-DRYY5zvo.js`, `index-Boq3ta63.js`).
+  - `npm.cmd test`: `50 / 50` passed (`0` fail, `0` skipped) covering `SW-I5-01`..`SW-I5-05` and full regression across bootstrap and `I1`–`I4`.
+  - Preview probe (`scripts/preview.mjs` against `dist/`): `/` `200 text/html`, `/space-war` `301 /space-war/`, `/space-war?embed=1&lang=es` `301 /space-war/?embed=1&lang=es`, `/space-war/` `200 text/html`, and all 7 `/space-war/sprites/*.png` `200 image/png`.
+  - Note on test environment: Node.js `undici` rejects `fetch()` on `file://` `.wasm` URLs, so `i5.test.mjs` exercises `createSpaceWarController` and `bindCanvasInputHost` with contract-faithful JS mirrors of DEGU `TouchInput` and `VirtualGamepad` (`025`). Real Wasm `TouchInput` + `VirtualGamepad` rendering was verified manually in the browser.
+- **Manual verification:** Approved by developer on 2026-12-28 (`SW-I5-01`..`SW-I5-06`, including physical multitouch, responsive/embed/fullscreen, WebGPU-disabled recovery, and side-by-side original comparison).
 

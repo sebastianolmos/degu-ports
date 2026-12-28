@@ -105,6 +105,7 @@ Related documents:
 
 ### I5 — Touch Controls, Phone Layout Adaptation, Embed Integration, and Full Regression
 
+- **Status:** Completed and approved (base `642ccbd2`). Automated checks passed (`typecheck`, `build`, `50 / 50` tests, `/space-war/` preview route & 7 PNG MIME checks) and manual real-WebGPU, physical multitouch, responsive/embed/fullscreen, WebGPU-disabled, and side-by-side original comparison review approved by developer (2026-12-28) for `SW-I5-01`..`SW-I5-06`. See [active.md](./active.md) and [verification.md](./verification.md).
 - **Dependencies:** `I4` (complete playable game with Defeat, Victory, and Restart).
 - **Scope:**
   - Add optional toggleable/hideable `VirtualGamepad` (`025`) configured on the `600×900` logical board with an elevated translucent joystick (`y ≈ 730–760`, `DEV-9`) so the 3 bottom-left hearts (`y ≈ 855`) remain continuously legible, paired with the Fire button and wired to DEGU's independent multi-contact `TouchInput` channel (`pushTouch`, `readTouches`, `resetTouches`, per-`pointerId` capture, independent cancellation, desktop mouse-as-contact option matching DEGU 025, `data-gamepad-visible` -> `touch-action: none` only while shown).

@@ -17,6 +17,10 @@ export interface Messages {
   readonly hitboxesOn: string;
   readonly hitboxesOff: string;
   readonly hitboxesLabel: string;
+  readonly touchControlsButton: string;
+  readonly touchControlsLabel: string;
+  readonly touchControlsOn: string;
+  readonly touchControlsOff: string;
   readonly enemyCountLabel: string;
   readonly enemyPresetThree: string;
   readonly enemyCountInvalid: string;
@@ -68,7 +72,7 @@ export interface Messages {
 const EN: Messages = {
   htmlTitle: "Space War — WebGPU Port",
   heading: "Space War",
-  subtitle: "Complete gameplay with endgames, grayscale effect, and instant restart (I4).",
+  subtitle: "TypeScript and WebGPU browser port of the original Space War game.",
   backToPorts: "All ports",
   projectLink: "Original project",
   languageLabel: "Language",
@@ -82,6 +86,10 @@ const EN: Messages = {
   hitboxesOn: "On",
   hitboxesOff: "Off",
   hitboxesLabel: "Hitboxes",
+  touchControlsButton: "Touch",
+  touchControlsLabel: "Touch controls",
+  touchControlsOn: "Shown",
+  touchControlsOff: "Hidden",
   enemyCountLabel: "Enemies (N, 1–99)",
   enemyPresetThree: "N = 3",
   enemyCountInvalid: "Enter an integer between 1 and 99.",
@@ -92,7 +100,7 @@ const EN: Messages = {
   pausedManualBody: "Press P or click Resume to continue.",
   pausedBlurBody: "Paused automatically when the canvas lost focus.",
   pausedHiddenBody: "Paused automatically while the tab was hidden.",
-  controlsHint: "WASD: move · Space: fire · P: pause · Tab: hitboxes · Esc: exit canvas focus",
+  controlsHint: "WASD: move · Space: fire · P: pause · Tab: hitboxes · Esc: exit focus · Touch: virtual gamepad",
   enterFullscreen: "Fullscreen",
   exitFullscreen: "Exit fullscreen",
   fullscreenUnavailable: "Fullscreen is not available in this context.",
@@ -137,7 +145,7 @@ const EN: Messages = {
 const ES: Messages = {
   htmlTitle: "Space War — Port WebGPU",
   heading: "Space War",
-  subtitle: "Juego completo con finales, escala de grises y reinicio instantáneo (I4).",
+  subtitle: "Port de navegador en TypeScript y WebGPU del juego original Space War.",
   backToPorts: "Todos los ports",
   projectLink: "Proyecto original",
   languageLabel: "Idioma",
@@ -151,6 +159,10 @@ const ES: Messages = {
   hitboxesOn: "Visibles",
   hitboxesOff: "Ocultas",
   hitboxesLabel: "Hitboxes",
+  touchControlsButton: "Táctil",
+  touchControlsLabel: "Controles táctiles",
+  touchControlsOn: "Visibles",
+  touchControlsOff: "Ocultos",
   enemyCountLabel: "Enemigos (N, 1–99)",
   enemyPresetThree: "N = 3",
   enemyCountInvalid: "Ingresa un número entero entre 1 y 99.",
@@ -161,7 +173,7 @@ const ES: Messages = {
   pausedManualBody: "Pulsa P o haz clic en Reanudar para continuar.",
   pausedBlurBody: "Pausado automáticamente al perder el foco del canvas.",
   pausedHiddenBody: "Pausado automáticamente mientras la pestaña estuvo oculta.",
-  controlsHint: "WASD: mover · Espacio: disparar · P: pausar · Tab: hitboxes · Esc: salir del foco",
+  controlsHint: "WASD: mover · Espacio: disparar · P: pausar · Tab: hitboxes · Esc: salir del foco · Táctil: controles",
   enterFullscreen: "Pantalla completa",
   exitFullscreen: "Salir de pantalla completa",
   fullscreenUnavailable: "Pantalla completa no está disponible en este contexto.",
