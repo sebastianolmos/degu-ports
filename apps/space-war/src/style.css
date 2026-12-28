@@ -180,8 +180,11 @@ body {
   background: rgba(5, 8, 17, 0.56);
 }
 
-.overlay--ended {
-  background: rgba(5, 8, 17, 0.72);
+.overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .overlay[hidden] {

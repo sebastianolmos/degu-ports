@@ -28,6 +28,8 @@ export const ENEMY_ENABLED_POSY = 0.95;
 export const ENEMY_SIZE = 0.5;
 export const ENEMY_BULLET_SIZE = 0.5;
 export const ENEMY_BULLET_DESPAWN_Y = -1.1;
+export const ENEMY_LEAVE_SPEED = 0.15;
+export const ENEMY_LEAVE_MIN_Y = -1.5;
 
 export const ENEMY0_AMOUNT = 5;
 export const ENEMY0_SPAWN_SPEED = 0.2;
@@ -604,7 +606,28 @@ export function updateEnemies(
   deltaSeconds: number,
   rng: RandomSource,
 ): void {
-  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || player.isExploding) {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
+    return;
+  }
+
+  if (player.isExploding || player.isDead) {
+    const kept: EnemyEntity[] = [];
+    for (const enemy of state.enemies) {
+      enemy.canCollide = false;
+      if (enemy.isExploding) {
+        advanceAnimation(enemy.animation, deltaSeconds);
+        if (!enemy.animation.isFinished) {
+          kept.push(enemy);
+        }
+        continue;
+      }
+      if (enemy.y > ENEMY_LEAVE_MIN_Y) {
+        enemy.y -= ENEMY_LEAVE_SPEED * deltaSeconds * ASPECT_SCALE_Y;
+      }
+      advanceAnimation(enemy.animation, deltaSeconds);
+      kept.push(enemy);
+    }
+    state.enemies = kept;
     return;
   }
 

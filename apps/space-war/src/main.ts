@@ -111,6 +111,7 @@ function mountApp(): void {
   let fullscreenButton: HTMLButtonElement | undefined;
   let embedFeedback: HTMLDivElement | undefined;
   let pauseButton: HTMLButtonElement;
+  let restartButton: HTMLButtonElement;
   let hitboxesButton: HTMLButtonElement;
   if (options.embed) {
     const toolbar = document.createElement("div");
@@ -131,11 +132,18 @@ function mountApp(): void {
     pauseButton.textContent = messages.pauseButton;
     pauseButton.disabled = true;
 
+    restartButton = document.createElement("button");
+    restartButton.type = "button";
+    restartButton.className = "compact";
+    restartButton.dataset.action = "restart";
+    restartButton.textContent = messages.restartButton;
+    restartButton.disabled = true;
+
     fullscreenButton = document.createElement("button");
     fullscreenButton.type = "button";
     fullscreenButton.className = "compact";
     fullscreenButton.textContent = messages.enterFullscreen;
-    toolbar.append(hitboxesButton, pauseButton, fullscreenButton);
+    toolbar.append(hitboxesButton, pauseButton, restartButton, fullscreenButton);
     stage.append(toolbar);
 
     embedFeedback = document.createElement("div");
@@ -155,6 +163,12 @@ function mountApp(): void {
     pauseButton.dataset.action = "pause";
     pauseButton.textContent = messages.pauseButton;
     pauseButton.disabled = true;
+
+    restartButton = document.createElement("button");
+    restartButton.type = "button";
+    restartButton.dataset.action = "restart";
+    restartButton.textContent = messages.restartButton;
+    restartButton.disabled = true;
   }
 
   stageWrap.append(stage);
@@ -189,7 +203,7 @@ function mountApp(): void {
     disposeButton.textContent = messages.disposeButton;
     disposeButton.disabled = true;
 
-    actions.append(initButton, pauseButton, hitboxesButton, disposeButton);
+    actions.append(initButton, pauseButton, restartButton, hitboxesButton, disposeButton);
 
     const configWrap = document.createElement("div");
     configWrap.className = "config-row";
@@ -293,6 +307,15 @@ function mountApp(): void {
     inputHost.focusCanvas();
   }
 
+  function restartPlay(): void {
+    if (enemyCountFeedback && enemyCountInput?.getAttribute("aria-invalid") !== "true") {
+      enemyCountFeedback.hidden = true;
+    }
+    if (controller.restart() && controller.getState().status === "ready") {
+      inputHost.focusCanvas();
+    }
+  }
+
   function renderErrorOverlay(code: string, detail: string): void {
     overlay.className = "overlay overlay--error";
     overlay.hidden = false;
@@ -380,6 +403,9 @@ function mountApp(): void {
     hint.className = "note";
     hint.textContent = messages.controlsHint;
 
+    const overlayActions = document.createElement("div");
+    overlayActions.className = "overlay__actions";
+
     const resume = document.createElement("button");
     resume.type = "button";
     resume.className = "primary";
@@ -389,28 +415,17 @@ function mountApp(): void {
     });
     resume.addEventListener("click", resumePlay);
 
-    overlay.replaceChildren(heading, body, hint, resume);
-  }
-
-  function renderEndedOverlay(phase: "defeat" | "victory"): void {
-    overlay.className = "overlay overlay--ended";
-    overlay.hidden = false;
-
-    const heading = document.createElement("h2");
-    heading.textContent = phase === "victory" ? messages.victoryTitle : messages.defeatTitle;
-
-    const body = document.createElement("p");
-    body.textContent = phase === "victory" ? messages.victoryBody : messages.defeatBody;
-
-    const resetButton = document.createElement("button");
-    resetButton.type = "button";
-    resetButton.className = "primary";
-    resetButton.textContent = messages.disposeButton;
-    resetButton.addEventListener("click", () => {
-      controller.dispose();
+    const restart = document.createElement("button");
+    restart.type = "button";
+    restart.dataset.action = "restart";
+    restart.textContent = messages.restartButton;
+    restart.addEventListener("mousedown", (event) => {
+      event.preventDefault();
     });
+    restart.addEventListener("click", restartPlay);
 
-    overlay.replaceChildren(heading, body, resetButton);
+    overlayActions.append(resume, restart);
+    overlay.replaceChildren(heading, body, hint, overlayActions);
   }
 
   function renderState(state: ControllerState): void {
@@ -432,8 +447,9 @@ function mountApp(): void {
     const mounted = state.status === "ready" || state.status === "suspended";
     initButton.disabled = state.status === "initializing" || mounted;
     initButton.textContent = state.status === "error" ? messages.retryButton : messages.initButton;
-    pauseButton.disabled = !mounted || state.phase !== "playing";
+    pauseButton.disabled = !mounted;
     pauseButton.textContent = state.paused ? messages.resumeButton : messages.pauseButton;
+    restartButton.disabled = !mounted;
     hitboxesButton.disabled = !mounted;
     hitboxesButton.setAttribute("aria-pressed", String(state.showHitboxes));
     disposeButton.disabled = state.status === "idle" || state.status === "disposed";
@@ -505,9 +521,7 @@ function mountApp(): void {
         break;
       }
       case "ready":
-        if (state.phase === "defeat" || state.phase === "victory") {
-          renderEndedOverlay(state.phase);
-        } else if (state.paused) {
+        if (state.paused) {
           renderPausedOverlay(state);
         } else {
           overlay.hidden = true;
@@ -568,6 +582,8 @@ function mountApp(): void {
         pauseButton.focus();
       } else if (!hitboxesButton.disabled) {
         hitboxesButton.focus();
+      } else if (!restartButton.disabled) {
+        restartButton.focus();
       } else if (fullscreenButton) {
         fullscreenButton.focus();
       } else if (!initButton.disabled) {
@@ -645,6 +661,11 @@ function mountApp(): void {
   hitboxesButton.addEventListener("click", () => {
     controller.toggleHitboxes();
   });
+
+  restartButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+  });
+  restartButton.addEventListener("click", restartPlay);
 
   disposeButton.addEventListener("click", () => {
     if (enemyCountFeedback && enemyCountInput?.getAttribute("aria-invalid") !== "true") {

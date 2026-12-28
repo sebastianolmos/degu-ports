@@ -8,6 +8,7 @@ import {
   type InputEvent,
   type PixelRect,
   type Sprite2d,
+  type SpriteGroup2d,
   type SpriteImageId,
   type TimeStepper,
   type TouchInput,
@@ -40,6 +41,14 @@ import {
   type EnemySystemState,
 } from "./enemies.ts";
 import {
+  buildGameOverSprites,
+  buildWinSprites,
+  createEndgameState,
+  updateGameOverAnimation,
+  updateWinAnimation,
+  type EndgameState,
+} from "./endgame.ts";
+import {
   HEART_COUNT_INITIAL,
   NEUTRAL_PLAYER_INPUT,
   buildHeartSprites,
@@ -47,6 +56,7 @@ import {
   buildPlayerSprites,
   createPlayerState,
   derivePlayerInput,
+  enterPlayerVictoryState,
   updatePlayer,
   updatePlayerBullets,
   type PlayerInputSnapshot,
@@ -62,7 +72,7 @@ export interface ManagedView {
   setSceneClip(rect: PixelRect | null): void;
   registerSpriteImage(bytes: Uint8Array): SpriteImageId;
   releaseSpriteImage(image: SpriteImageId): void;
-  setSprites(draws: readonly Sprite2d[]): void;
+  setSpriteGroups(groups: readonly SpriteGroup2d[]): void;
   setColliderOverlays2d(worldToClip: Transform2d, overlays: readonly ColliderOverlay2d[]): void;
   dispose(): void;
 }
@@ -127,6 +137,7 @@ export interface SpaceWarController {
   setShowHitboxes(visible: boolean): void;
   toggleHitboxes(): void;
   setEnemyCount(value: string | number): boolean;
+  restart(): boolean;
   resetClock(): void;
   dispose(): void;
 }
@@ -199,6 +210,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
   let activeBackground: BackgroundState | undefined;
   let activeEnemies: EnemySystemState | undefined;
   let activePlayer: PlayerState | undefined;
+  let activeEndgame: EndgameState | undefined;
   let activeAbort: AbortController | undefined;
   let pendingInit: Promise<void> | undefined;
   let frameHandle: number | undefined;
@@ -272,7 +284,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     }
     if (images) {
       try {
-        view.setSprites([]);
+        view.setSpriteGroups([]);
       } catch {
         // Best-effort clear before releasing registered sprite images.
       }
@@ -295,6 +307,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     activeBackground = undefined;
     activeEnemies = undefined;
     activePlayer = undefined;
+    activeEndgame = undefined;
     currentInput = NEUTRAL_PLAYER_INPUT;
     teardownResources(viewToClose, imagesToRelease, timeStepperToClose, inputToClose);
   }
@@ -327,7 +340,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       activeImages !== undefined &&
       activeBackground !== undefined &&
       activeEnemies !== undefined &&
-      activePlayer !== undefined
+      activePlayer !== undefined &&
+      activeEndgame !== undefined
     );
   }
 
@@ -338,6 +352,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     background: BackgroundState,
     enemies: EnemySystemState,
     player: PlayerState,
+    endgame: EndgameState,
+    phase: MatchPhase,
     showHitboxes: boolean,
   ): readonly [number, number] | null {
     const drawable = view.drawableSize();
@@ -353,7 +369,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     try {
       view.setSceneClip(frame.clipRect);
       // Exact back-to-front order: Nebulae -> Stars -> Planets -> Enemy_Bullets -> Enemies -> Player -> Player_Bullets -> Hearts
-      const draws: Sprite2d[] = [
+      const worldAndHud: Sprite2d[] = [
         ...buildBackgroundSprites(background, images, frame.worldToClip),
         ...buildEnemyBulletSprites(enemies, images, frame.worldToClip),
         ...buildEnemySprites(enemies, images, frame.worldToClip),
@@ -361,7 +377,16 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         ...buildPlayerBulletSprites(player, images, frame.worldToClip),
         ...buildHeartSprites(player, images, frame.worldToClip),
       ];
-      view.setSprites(draws);
+      const banner: Sprite2d[] = player.isDead
+        ? buildGameOverSprites(endgame, images, frame.worldToClip)
+        : phase === "victory"
+          ? buildWinSprites(endgame, images, frame.worldToClip)
+          : [];
+      const worldGrayscale = player.isDead ? Math.min(1, Math.max(0, endgame.grayscale)) : 0;
+      view.setSpriteGroups([
+        { draws: worldAndHud, grayscale: worldGrayscale },
+        { draws: banner, grayscale: 0 },
+      ]);
       const overlays = showHitboxes ? buildColliderOverlays2d(player, enemies) : [];
       view.setColliderOverlays2d(frame.worldToClip, overlays);
       view.draw();
@@ -376,7 +401,6 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       frameHandle !== undefined ||
       state.status !== "ready" ||
       state.paused ||
-      state.phase !== "playing" ||
       !isMounted()
     ) {
       return;
@@ -385,7 +409,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
   }
 
   function setPaused(paused: boolean, reason: PauseReason = "manual"): void {
-    if (!isMounted() || !activeTimeStepper || state.phase !== "playing") return;
+    // DEV-2: pause works across playing, defeat, and victory via shared TimeStepper.
+    if (!isMounted() || !activeTimeStepper) return;
 
     if (paused) {
       if (state.paused) {
@@ -445,7 +470,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       activeImages &&
       activeBackground &&
       activeEnemies &&
-      activePlayer
+      activePlayer &&
+      activeEndgame
     ) {
       try {
         drawSceneWithCamera(
@@ -455,6 +481,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
           activeBackground,
           activeEnemies,
           activePlayer,
+          activeEndgame,
+          state.phase,
           visible,
         );
       } catch (cause) {
@@ -485,14 +513,14 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     if (
       state.status !== "ready" ||
       state.paused ||
-      state.phase !== "playing" ||
       !activeView ||
       !activeCamera ||
       !activeTimeStepper ||
       !activeImages ||
       !activeBackground ||
       !activeEnemies ||
-      !activePlayer
+      !activePlayer ||
+      !activeEndgame
     ) {
       previousTimestampMs = null;
       return;
@@ -506,20 +534,30 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       let nextPhase: MatchPhase = state.phase;
 
       for (let i = 0; i < steps.count; i += 1) {
+        const enemiesAmountBefore = getTotalRemainingEnemies(activeEnemies);
         updateBackground(activeBackground, steps.seconds, random);
         updateEnemies(activeEnemies, activePlayer, steps.seconds, random);
         updateEnemyBullets(activeEnemies, steps.seconds);
         updatePlayerBullets(activePlayer, steps.seconds);
-        updatePlayer(activePlayer, currentInput, steps.seconds, activeEnemies.bullets);
+        updatePlayer(
+          activePlayer,
+          currentInput,
+          steps.seconds,
+          activeEnemies.bullets,
+          nextPhase === "victory" ? 0 : enemiesAmountBefore,
+        );
 
-        if (activePlayer.health <= 0) {
-          activePlayer.canCollide = false;
+        // DEV-2 & DEV-3: Defeat locks on isExploding; endgame animations step on the shared clock.
+        if (activePlayer.isExploding || activePlayer.isDead) {
           nextPhase = "defeat";
-          break;
-        }
-        if (getTotalRemainingEnemies(activeEnemies) === 0) {
+          if (activePlayer.isDead) {
+            updateGameOverAnimation(activeEndgame, steps.seconds);
+          }
+        } else if (nextPhase === "victory") {
+          updateWinAnimation(activeEndgame, steps.seconds);
+        } else if (getTotalRemainingEnemies(activeEnemies) === 0) {
           nextPhase = "victory";
-          break;
+          enterPlayerVictoryState(activePlayer);
         }
       }
 
@@ -530,6 +568,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         activeBackground,
         activeEnemies,
         activePlayer,
+        activeEndgame,
+        nextPhase,
         state.showHitboxes,
       );
       if (!drawnSize) {
@@ -539,6 +579,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         emit({
           ...state,
           status: "suspended",
+          phase: nextPhase,
           remainingEnemies: getTotalRemainingEnemies(activeEnemies),
           playerHealth: activePlayer.health,
           drawableSize: [0, 0],
@@ -550,33 +591,17 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       const remainingEnemies = getTotalRemainingEnemies(activeEnemies);
       const playerHealth = activePlayer.health;
 
-      if (nextPhase !== "playing") {
-        stopLoop();
-        activeTimeStepper.reset();
-        clearHeldInput();
-        emit({
-          ...state,
-          status: "ready",
-          phase: nextPhase,
-          paused: false,
-          pauseReason: null,
-          remainingEnemies,
-          playerHealth,
-          drawableSize: drawnSize,
-          error: null,
-        });
-        return;
-      }
-
       if (
         drawnSize[0] !== state.drawableSize[0] ||
         drawnSize[1] !== state.drawableSize[1] ||
+        nextPhase !== state.phase ||
         remainingEnemies !== state.remainingEnemies ||
         playerHealth !== state.playerHealth
       ) {
         emit({
           ...state,
           status: "ready",
+          phase: nextPhase,
           remainingEnemies,
           playerHealth,
           drawableSize: drawnSize,
@@ -597,6 +622,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     background: BackgroundState,
     enemies: EnemySystemState,
     player: PlayerState,
+    endgame: EndgameState,
     width: number,
     height: number,
   ): void {
@@ -627,6 +653,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       background,
       enemies,
       player,
+      endgame,
+      state.phase,
       state.showHitboxes,
     );
     if (!drawnSize) {
@@ -658,8 +686,75 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       drawableSize: drawnSize,
       error: null,
     });
-    if (!state.paused && state.phase === "playing") {
+    if (!state.paused) {
       scheduleNextFrame();
+    }
+  }
+
+  function restart(): boolean {
+    if (
+      !activeView ||
+      !activeCamera ||
+      !activeTimeStepper ||
+      !activeInput ||
+      !activeImages
+    ) {
+      return false;
+    }
+
+    stopLoop();
+    activeTimeStepper.setPaused(false);
+    activeTimeStepper.reset();
+    previousTimestampMs = null;
+
+    clearHeldInput();
+    try {
+      activeInput.resetPointer();
+      activeInput.resetTouches();
+    } catch {
+      // Ignore input reset errors if unexpectedly disposed.
+    }
+
+    const background = createBackgroundState(random);
+    const enemies = createEnemySystemState(configuredEnemyCount, random);
+    const player = createPlayerState();
+    const endgame = createEndgameState();
+
+    activeBackground = background;
+    activeEnemies = enemies;
+    activePlayer = player;
+    activeEndgame = endgame;
+
+    state = {
+      ...state,
+      phase: "playing",
+      paused: false,
+      pauseReason: null,
+      showHitboxes: false,
+      configuredEnemyCount,
+      remainingEnemies: getTotalRemainingEnemies(enemies),
+      playerHealth: player.health,
+      error: null,
+    };
+
+    try {
+      const [width, height] = state.physicalSize;
+      applySizeAndDraw(
+        activeView,
+        activeCamera,
+        activeTimeStepper,
+        activeImages,
+        background,
+        enemies,
+        player,
+        endgame,
+        width,
+        height,
+      );
+      return true;
+    } catch (cause) {
+      failActive(cause);
+      return false;
     }
   }
 
@@ -671,7 +766,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
 
     for (const change of frame.changes) {
       if (change.type === "key" && change.down && !change.repeat) {
-        if (change.code === "KeyP" && state.phase === "playing") {
+        if (change.code === "KeyP") {
           togglePause();
         } else if (
           change.code === "Tab" &&
@@ -681,7 +776,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         ) {
           toggleHitboxes();
         }
-      } else if (change.type === "focus" && !change.focused && state.phase === "playing") {
+      } else if (change.type === "focus" && !change.focused) {
         setPaused(true, "blur");
       }
     }
@@ -823,6 +918,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       const background = createBackgroundState(random);
       const enemies = createEnemySystemState(configuredEnemyCount, random);
       const player = createPlayerState();
+      const endgame = createEndgameState();
       activeAbort = undefined;
       activeView = mounted;
       activeCamera = camera;
@@ -832,6 +928,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       activeBackground = background;
       activeEnemies = enemies;
       activePlayer = player;
+      activeEndgame = endgame;
       currentInput = NEUTRAL_PLAYER_INPUT;
 
       try {
@@ -844,6 +941,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
           background,
           enemies,
           player,
+          endgame,
           width,
           height,
         );
@@ -873,7 +971,8 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       !activeImages ||
       !activeBackground ||
       !activeEnemies ||
-      !activePlayer
+      !activePlayer ||
+      !activeEndgame
     ) {
       emit({
         ...state,
@@ -891,6 +990,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         activeBackground,
         activeEnemies,
         activePlayer,
+        activeEndgame,
         width,
         height,
       );
@@ -931,6 +1031,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
     setShowHitboxes,
     toggleHitboxes,
     setEnemyCount,
+    restart,
     resetClock,
     dispose,
   };

@@ -228,8 +228,8 @@ function createFakeView() {
         return /** @type {import("@degu-gfx/core").SpriteImageId} */ ({ id: nextId++ });
       },
       releaseSpriteImage() {},
-      setSprites(draws) {
-        spriteCalls.push(draws);
+      setSpriteGroups(groups) {
+        spriteCalls.push(groups.flatMap((group) => group.draws));
       },
       setColliderOverlays2d(worldToClip, overlays) {
         overlayCalls.push({ worldToClip, overlays });

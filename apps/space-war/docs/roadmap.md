@@ -85,6 +85,7 @@ Related documents:
 
 ### I4 — Endgames, Effects, Final Corrections, and Restart
 
+- **Status:** Completed and approved (base `67d72233`). Automated checks passed (`typecheck`, `build`, `43 / 43` tests, `/space-war/` preview routes & 7 PNG MIME checks) and manual real-WebGPU visual review approved by developer (2026-12-28) for `SW-I4-01`..`SW-I4-04`. See [active.md](./active.md) and [verification.md](./verification.md).
 - **Dependencies:** `I3` (complete combat loop, wave depletion, heart loss to 0, hitboxes).
 - **Scope:**
   - Switch sprite submission to `setSpriteGroups` (`024`) with Group 0 = world + HUD (`grayscale ∈ [0, 1]`) and Group 1 = endgame banner (`grayscale = 0`).

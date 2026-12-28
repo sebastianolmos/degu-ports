@@ -219,8 +219,8 @@ function createFakeView() {
         return id;
       },
       releaseSpriteImage() {},
-      setSprites(draws) {
-        spriteCalls.push(draws);
+      setSpriteGroups(groups) {
+        spriteCalls.push(groups.flatMap((group) => group.draws));
       },
       setColliderOverlays2d() {},
       draw() {},

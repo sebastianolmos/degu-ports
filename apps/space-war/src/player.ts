@@ -3,7 +3,6 @@ import {
   advanceAnimation,
   createAnimationState,
   getAnimationFrameIndex,
-  resetAnimation,
   type AnimationState,
 } from "./animation.ts";
 import { ATLAS_CLIPS, type SpriteImageMap } from "./atlas.ts";
@@ -32,6 +31,8 @@ export const BULLET_RELOAD_TIME = 0.4;
 export const BULLET_DESPAWN_Y = 1.2;
 
 export const HURTED_TIME = 1.5;
+export const PLAYER_LEAVE_SPEED = 0.1;
+export const PLAYER_LEAVE_MAX_Y = 1.5;
 
 export const HEART_COUNT_INITIAL = 3;
 export const HEART_SIZE = 1;
@@ -41,7 +42,7 @@ export const HEARTS_SPACING_X = 0.15;
 
 const WHITE_TINT: readonly [number, number, number] = [1, 1, 1];
 
-export type PlayerAnimKey = "slow" | "fast" | "hurt";
+export type PlayerAnimKey = "slow" | "fast" | "hurt" | "explode";
 
 export interface EnemyBulletHitTarget {
   readonly archetype: 0 | 1 | 2;
@@ -86,6 +87,7 @@ export interface PlayerState {
   isHurted: boolean;
   hurtTimer: number;
   isExploding: boolean;
+  isDead: boolean;
   canCollide: boolean;
 }
 
@@ -118,6 +120,7 @@ export function createPlayerState(): PlayerState {
     isHurted: false,
     hurtTimer: 0,
     isExploding: false,
+    isDead: false,
     canCollide: true,
   };
 }
@@ -151,10 +154,36 @@ export function derivePlayerInput(heldKeys: readonly string[]): PlayerInputSnaps
   return { up, down, left, right, fire };
 }
 
+function getPlayerClip(key: PlayerAnimKey) {
+  switch (key) {
+    case "fast":
+      return ATLAS_CLIPS.playerFast;
+    case "hurt":
+      return ATLAS_CLIPS.playerHurt;
+    case "explode":
+      return ATLAS_CLIPS.playerExplode;
+    case "slow":
+      return ATLAS_CLIPS.playerSlow;
+  }
+}
+
 function setPlayerAnimation(player: PlayerState, nextKey: PlayerAnimKey): void {
   if (player.animKey === nextKey) return;
+  const clip = getPlayerClip(nextKey);
   player.animKey = nextKey;
-  resetAnimation(player.animation);
+  player.animation = createAnimationState({
+    frameCount: clip.frames.length,
+    fps: clip.fps,
+    loop: clip.loop,
+  });
+}
+
+/** Transitions a surviving player ship into the Victory state ("fast" thruster, non-collidable). */
+export function enterPlayerVictoryState(player: PlayerState): void {
+  if (player.isExploding || player.isDead) return;
+  player.canCollide = false;
+  player.isHurted = false;
+  setPlayerAnimation(player, "fast");
 }
 
 function getEnemyBulletExplodeClip(archetype: 0 | 1 | 2) {
@@ -188,15 +217,38 @@ export function updatePlayerBullets(player: PlayerState, deltaSeconds: number): 
 /**
  * Advances the player ship by one fixed tick.
  * Applies symmetric opposite-key cancellation on both axes (DEV-4), exact 12 fps playback (DEV-8),
- * hurt invulnerability (1.5 s), and enemy bullet damage.
+ * hurt invulnerability (1.5 s), enemy bullet damage, death explosion (10f @ 9 fps),
+ * Defeat-over-Victory lock (DEV-3), and Victory upward exit.
  */
 export function updatePlayer(
   player: PlayerState,
   input: PlayerInputSnapshot,
   deltaSeconds: number,
   enemyBullets: readonly EnemyBulletHitTarget[] = [],
+  enemiesAmount = 1,
 ): void {
-  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || player.isExploding || player.health <= 0) {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
+    return;
+  }
+
+  // DEV-3: once player starts exploding, Defeat is locked and cannot be overridden by Victory.
+  if (player.isExploding || player.isDead) {
+    if (player.isExploding && !player.isDead) {
+      advanceAnimation(player.animation, deltaSeconds);
+      if (player.animation.isFinished) {
+        player.isDead = true;
+        player.canCollide = false;
+      }
+    }
+    return;
+  }
+
+  if (enemiesAmount <= 0) {
+    enterPlayerVictoryState(player);
+    if (player.y < PLAYER_LEAVE_MAX_Y) {
+      player.y += PLAYER_LEAVE_SPEED * deltaSeconds * ASPECT_SCALE_Y;
+    }
+    advanceAnimation(player.animation, deltaSeconds);
     return;
   }
 
@@ -299,7 +351,9 @@ export function updatePlayer(
           setPlayerAnimation(player, "hurt");
         } else {
           player.canCollide = false;
+          player.isHurted = false;
           player.isExploding = true;
+          setPlayerAnimation(player, "explode");
         }
         break;
       }
@@ -314,12 +368,10 @@ export function buildPlayerSprites(
   images: SpriteImageMap,
   worldToClip: Transform2d,
 ): Sprite2d[] {
-  const clip =
-    player.animKey === "fast"
-      ? ATLAS_CLIPS.playerFast
-      : player.animKey === "hurt"
-        ? ATLAS_CLIPS.playerHurt
-        : ATLAS_CLIPS.playerSlow;
+  if (player.isDead) {
+    return [];
+  }
+  const clip = getPlayerClip(player.animKey);
   const region = clip.frames[getAnimationFrameIndex(player.animation)];
   if (!region) return [];
   return [
