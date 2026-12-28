@@ -9,7 +9,7 @@ The educational gallery remains in the DEGU repository, the Hugo portfolio remai
 - `apps/space-war` (`@degu-ports/space-war`): WebGPU integration probe only (no gameplay yet).
 - Target public URL: `https://play.solmos.dev/space-war/` (supports `?embed=1` and `?lang=es|en`).
 - Original sprite sheets under `apps/space-war/public/sprites/` are preserved verbatim.
-- `apps/space-war/docs/` is reserved for the upcoming audit.
+- `apps/space-war/docs/`: Space War audit [reference](apps/space-war/docs/reference.md), [verification matrix](apps/space-war/docs/verification.md), and five-increment [roadmap](apps/space-war/docs/roadmap.md).
 
 ## Requirements
 
@@ -47,6 +47,7 @@ Only `dist/space-war/` is emptied during its own Vite build (`emptyOutDir: true`
 ## Repository layout
 
 - `apps/space-war/` — standalone TypeScript WebGPU integration probe (`@degu-ports/space-war`).
+- `apps/space-war/docs/` — Space War audit [reference](apps/space-war/docs/reference.md), [verification matrix](apps/space-war/docs/verification.md), and [roadmap](apps/space-war/docs/roadmap.md).
 - `apps/space-war/public/sprites/` — seven original sprite sheets (do not rename, regenerate, or overwrite).
 - `landing/index.html` — source template for the minimal root landing page.
 - `scripts/build.mjs` — per-app build orchestrator that preserves unrelated `dist/` entries.

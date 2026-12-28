@@ -28,7 +28,7 @@ Use `npm.cmd` on Windows PowerShell if `npm.ps1` is blocked.
 | Task | Read first |
 | --- | --- |
 | Analyze architecture, pins, or routes | `docs/architecture.md`, `package.json`, `apps/space-war/package.json` |
-| Plan an increment for a port | `docs/architecture.md` and `apps/space-war/docs/` (when present) |
+| Plan an increment for a port | `docs/architecture.md`, [`apps/space-war/docs/reference.md`](apps/space-war/docs/reference.md), [`apps/space-war/docs/verification.md`](apps/space-war/docs/verification.md), and [`apps/space-war/docs/roadmap.md`](apps/space-war/docs/roadmap.md) |
 | Implement an approved increment | Relevant `apps/space-war/src/` modules, `apps/space-war/vite.config.mjs`, and public `@degu-gfx/core` types |
 | Verify changes | `tests/package.test.mjs`, `tests/dist.test.mjs`, `apps/space-war/test/integration.test.mjs` |
 
