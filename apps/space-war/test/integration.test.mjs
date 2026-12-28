@@ -40,6 +40,100 @@ function createFakeCamera() {
   };
 }
 
+function createFakeTimeStepper() {
+  let mode = "delta";
+  let paused = false;
+  let remainder = 0;
+  let disposed = false;
+  const FIXED_SECONDS = 1 / 60;
+  const MAX_ELAPSED = 0.1;
+  return {
+    setMode(nextMode) {
+      if (mode !== nextMode) {
+        mode = nextMode;
+        remainder = 0;
+      }
+    },
+    setPaused(nextPaused) {
+      if (paused !== nextPaused) {
+        paused = nextPaused;
+        remainder = 0;
+      }
+    },
+    reset() {
+      remainder = 0;
+    },
+    advance(elapsed) {
+      if (disposed || paused || !Number.isFinite(elapsed) || elapsed <= 0) {
+        return { count: 0, seconds: 0 };
+      }
+      const clamped = Math.min(elapsed, MAX_ELAPSED);
+      if (mode === "delta") return { count: 1, seconds: clamped };
+      const total = remainder + clamped;
+      const count = Math.floor((total + 1e-12) / FIXED_SECONDS);
+      remainder = Math.max(0, total - count * FIXED_SECONDS);
+      return { count, seconds: FIXED_SECONDS };
+    },
+    dispose() {
+      disposed = true;
+    },
+  };
+}
+
+function createFakeInput() {
+  let focused = false;
+  const heldKeys = new Set();
+  const changes = [];
+  return {
+    push(event) {
+      if (event.type === "focus") {
+        if (focused === event.focused) return false;
+        focused = event.focused;
+        heldKeys.clear();
+        changes.push(event);
+        return true;
+      }
+      if (event.type === "cancel") {
+        heldKeys.clear();
+        changes.push(event);
+        return true;
+      }
+      if (event.type === "key") {
+        if (!focused || event.repeat) return false;
+        if (event.down) {
+          if (heldKeys.has(event.code)) return false;
+          heldKeys.add(event.code);
+          changes.push(event);
+          return true;
+        }
+        if (!heldKeys.delete(event.code)) return false;
+        changes.push(event);
+        return true;
+      }
+      return false;
+    },
+    resetPointer: () => false,
+    read() {
+      const drained = changes.splice(0, changes.length);
+      return {
+        focused,
+        heldKeys: [...heldKeys],
+        position: undefined,
+        primaryDown: false,
+        changes: drained,
+      };
+    },
+    canvasPosition: () => undefined,
+    pushTouch: () => false,
+    readTouches: () => ({ contacts: [], changes: [] }),
+    resetTouches: () => false,
+    dispose() {
+      heldKeys.clear();
+      changes.length = 0;
+    },
+  };
+}
+
 function createMockView(calls, onSize) {
   let width = 0;
   let height = 0;
@@ -136,6 +230,8 @@ test("controller mounts explicitly, resizes, suspends, disposes idempotently, an
       return createMockView(calls);
     },
     createCamera: async () => createFakeCamera(),
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: async () => createFakeSheetBytes(),
     scheduleFrame: () => 1,
     cancelFrame: () => {},
@@ -185,6 +281,8 @@ test("controller handles GPU_UNAVAILABLE and disposes late mounts after teardown
       throw new DeguError("GPU_UNAVAILABLE", "No WebGPU adapter");
     },
     createCamera: async () => createFakeCamera(),
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: async () => createFakeSheetBytes(),
     scheduleFrame: () => 1,
     cancelFrame: () => {},
@@ -211,6 +309,8 @@ test("controller handles GPU_UNAVAILABLE and disposes late mounts after teardown
         };
       }),
     createCamera: async () => createFakeCamera(),
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: async () => createFakeSheetBytes(),
     scheduleFrame: () => 1,
     cancelFrame: () => {},
@@ -234,6 +334,8 @@ test("SW-I1-04: controller surfaces asset load failure, aborts mid-fetch on disp
     canvas: /** @type {HTMLCanvasElement} */ ({}),
     createView: async () => createMockView(calls),
     createCamera: async () => createFakeCamera(),
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: async () => {
       attempt += 1;
       if (attempt === 1) {
@@ -263,6 +365,8 @@ test("SW-I1-04: controller surfaces asset load failure, aborts mid-fetch on disp
     canvas: /** @type {HTMLCanvasElement} */ ({}),
     createView: async () => createMockView(abortCalls),
     createCamera: async () => createFakeCamera(),
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: (signal) => {
       abortedSignal = signal;
       return new Promise((resolvePromise) => {

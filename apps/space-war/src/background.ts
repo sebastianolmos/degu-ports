@@ -1,15 +1,18 @@
 import type { Sprite2d, Transform2d } from "@degu-gfx/core";
 import { advanceAnimation, createAnimationState, getAnimationFrameIndex, type AnimationState } from "./animation.ts";
 import { ATLAS_CLIPS, type SpriteImageMap } from "./atlas.ts";
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./config.ts";
 import { randomRange, type RandomSource } from "./random.ts";
 import {
+  ASPECT_SCALE_Y,
+  buildSquareNdcTransform,
   composeTransform,
   ndcTransformToClip,
   rotationTransform,
   scaleTransform,
   translationTransform,
 } from "./transform.ts";
+
+export { ASPECT_SCALE_Y, buildSquareNdcTransform };
 
 export const NEBULA_LOADED = 3;
 export const STARS_LOADED = 12;
@@ -34,8 +37,6 @@ export const PLANET_MAX_POS_Y = 1.2;
 export const PLANET_MIN_SIZE = 0.3;
 export const PLANET_MAX_SIZE = 0.8;
 export const PLANET_SPEED = 0.2;
-
-export const ASPECT_SCALE_Y = LOGICAL_WIDTH / LOGICAL_HEIGHT;
 
 const WHITE_TINT: readonly [number, number, number] = [1, 1, 1];
 const QUARTER_TURN_RADIANS = Math.PI / 2;
@@ -184,13 +185,6 @@ export function buildNebulaNdcTransform(nebula: NebulaItem): Transform2d {
   const rotated = rotationTransform(nebula.quarterTurns * QUARTER_TURN_RADIANS);
   const translated = translationTransform(nebula.x, nebula.y);
   return composeTransform(composeTransform(scaled, rotated), translated);
-}
-
-export function buildSquareNdcTransform(x: number, y: number, scale: number): Transform2d {
-  return composeTransform(
-    scaleTransform(scale, scale * ASPECT_SCALE_Y),
-    translationTransform(x, y),
-  );
 }
 
 export function buildBackgroundSprites(

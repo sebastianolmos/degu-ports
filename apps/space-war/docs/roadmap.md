@@ -26,7 +26,7 @@ Related documents:
 
 ### I1 — Camera, Atlases, Layout, and Animated Background
 
-- **Status:** Automated checks passed (`typecheck`, `build`, `20 / 20` tests, `/space-war/` preview route & 7 PNG MIME checks); awaiting developer real-WebGPU visual review of `SW-I1-01`..`SW-I1-03` (and optional DevTools 404 check for `SW-I1-04`). See [active.md](./active.md) and [verification.md](./verification.md).
+- **Status:** Completed and approved (`8ed580b9`). Automated checks passed (`typecheck`, `build`, `20 / 20` tests, `/space-war/` preview route & 7 PNG MIME checks) and manual real-WebGPU visual review approved by developer (2026-12-28) for `SW-I1-01`..`SW-I1-04`. See [active.md](./active.md) and [verification.md](./verification.md).
 - **Dependencies:** Existing `apps/space-war` WebGPU probe (`config.ts`, `viewport.ts`, `view-controller.ts`, `i18n.ts`, `main.ts`) and untouched sprite sheets in `apps/space-war/public/sprites/`.
 - **Scope:**
   - Replace the probe clear color with pure black `[0, 0, 0, 1]` and frame the `600×900` logical world uniformly with `Camera2d([600, 900])` + `setSceneClip`.
@@ -45,6 +45,7 @@ Related documents:
 
 ### I2 — Player, Keyboard, Fixed 60 Hz Timing, Shooting, HUD, and Pause
 
+- **Status:** Completed and approved (base `8ed580b9`). Automated checks passed (`typecheck`, `build`, `26 / 26` tests, `/space-war/` preview route & 7 PNG MIME checks) and manual real-WebGPU visual review approved by developer (2026-12-28) for `SW-I2-01`..`SW-I2-08`. See [active.md](./active.md) and [verification.md](./verification.md).
 - **Dependencies:** `I1` (framed `600×900` camera, atlas registry, background layers, render loop).
 - **Scope:**
   - **Timing normalization (`COR-03`):** Integrate DEGU `createTimeStepper()` in `"fixed"` mode (`1/60 s` step, `100 ms` max elapsed cap, `reset()` on interruption/resize-from-zero/visibility return) so all simulation physics, timers, and animations run at identical 60 Hz cadence across 60/120/144 Hz displays.

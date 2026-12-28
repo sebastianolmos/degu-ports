@@ -90,6 +90,93 @@ function createFakeCamera() {
   };
 }
 
+function createFakeTimeStepper() {
+  let mode = "delta";
+  let paused = false;
+  let remainder = 0;
+  const FIXED_SECONDS = 1 / 60;
+  const MAX_ELAPSED = 0.1;
+  return {
+    setMode(nextMode) {
+      if (mode !== nextMode) {
+        mode = nextMode;
+        remainder = 0;
+      }
+    },
+    setPaused(nextPaused) {
+      if (paused !== nextPaused) {
+        paused = nextPaused;
+        remainder = 0;
+      }
+    },
+    reset() {
+      remainder = 0;
+    },
+    advance(elapsed) {
+      if (paused || !Number.isFinite(elapsed) || elapsed <= 0) {
+        return { count: 0, seconds: 0 };
+      }
+      const clamped = Math.min(elapsed, MAX_ELAPSED);
+      if (mode === "delta") return { count: 1, seconds: clamped };
+      const total = remainder + clamped;
+      const count = Math.floor((total + 1e-12) / FIXED_SECONDS);
+      remainder = Math.max(0, total - count * FIXED_SECONDS);
+      return { count, seconds: FIXED_SECONDS };
+    },
+    dispose() {},
+  };
+}
+
+function createFakeInput() {
+  let focused = false;
+  const heldKeys = new Set();
+  const changes = [];
+  return {
+    push(event) {
+      if (event.type === "focus") {
+        if (focused === event.focused) return false;
+        focused = event.focused;
+        heldKeys.clear();
+        changes.push(event);
+        return true;
+      }
+      if (event.type === "cancel") {
+        heldKeys.clear();
+        changes.push(event);
+        return true;
+      }
+      if (event.type === "key") {
+        if (!focused || event.repeat) return false;
+        if (event.down) {
+          if (heldKeys.has(event.code)) return false;
+          heldKeys.add(event.code);
+          changes.push(event);
+          return true;
+        }
+        if (!heldKeys.delete(event.code)) return false;
+        changes.push(event);
+        return true;
+      }
+      return false;
+    },
+    resetPointer: () => false,
+    read() {
+      return {
+        focused,
+        heldKeys: [...heldKeys],
+        position: undefined,
+        primaryDown: false,
+        changes: changes.splice(0, changes.length),
+      };
+    },
+    canvasPosition: () => undefined,
+    pushTouch: () => false,
+    readTouches: () => ({ contacts: [], changes: [] }),
+    resetTouches: () => false,
+    dispose() {},
+  };
+}
+
 function createFakeView() {
   let width = 0;
   let height = 0;
@@ -179,6 +266,8 @@ test("SW-I1-01: pure black clear, Camera2d 600x900 uniform clip, resize, suspend
       cameraCalls += 1;
       return fakeCam.camera;
     },
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: async () => createFakeSheetBytes(),
     random: createSeededRandom(1),
     scheduleFrame: scheduler.schedule,
@@ -286,6 +375,8 @@ test("SW-I1-02: 7 single-upload sheets and exact 295 PixelRect atlas regions", a
     canvas: /** @type {HTMLCanvasElement} */ ({}),
     createView: async () => fakeView.view,
     createCamera: async () => fakeCam.camera,
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeInput(),
     loadSheetBytes: async () => createFakeSheetBytes(),
     random: createSeededRandom(2),
     scheduleFrame: scheduler.schedule,

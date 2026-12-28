@@ -1,4 +1,7 @@
 import type { Transform2d } from "@degu-gfx/core";
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./config.ts";
+
+export const ASPECT_SCALE_Y = LOGICAL_WIDTH / LOGICAL_HEIGHT;
 
 export const IDENTITY_TRANSFORM: Transform2d = [
   [1, 0],
@@ -48,6 +51,14 @@ export function rotationTransform(radians: number): Transform2d {
     [-s, c],
     [0, 0],
   ];
+}
+
+/** Builds an aspect-corrected square transform in original NDC coordinates. */
+export function buildSquareNdcTransform(x: number, y: number, scale: number): Transform2d {
+  return composeTransform(
+    scaleTransform(scale, scale * ASPECT_SCALE_Y),
+    translationTransform(x, y),
+  );
 }
 
 /** Transforms a local NDC matrix through logical world space into clip space. */

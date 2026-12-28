@@ -10,6 +10,13 @@ export interface Messages {
   readonly initButton: string;
   readonly retryButton: string;
   readonly disposeButton: string;
+  readonly pauseButton: string;
+  readonly resumeButton: string;
+  readonly pausedTitle: string;
+  readonly pausedManualBody: string;
+  readonly pausedBlurBody: string;
+  readonly pausedHiddenBody: string;
+  readonly controlsHint: string;
   readonly enterFullscreen: string;
   readonly exitFullscreen: string;
   readonly fullscreenUnavailable: string;
@@ -18,6 +25,7 @@ export interface Messages {
   readonly statusIdle: string;
   readonly statusInitializing: string;
   readonly statusReady: string;
+  readonly statusPaused: string;
   readonly statusSuspended: string;
   readonly statusDisposed: string;
   readonly statusError: string;
@@ -47,13 +55,20 @@ export interface Messages {
 const EN: Messages = {
   htmlTitle: "Space War — WebGPU Port",
   heading: "Space War",
-  subtitle: "Framed 600×900 animated spacefield preview (I1 — no gameplay yet).",
+  subtitle: "Fixed 60 Hz ship flight, shooting, 3-heart HUD, and pause (I2 — no enemies yet).",
   backToPorts: "All ports",
   projectLink: "Original project",
   languageLabel: "Language",
   initButton: "Initialize WebGPU",
   retryButton: "Retry",
   disposeButton: "Dispose view",
+  pauseButton: "Pause",
+  resumeButton: "Resume",
+  pausedTitle: "Paused",
+  pausedManualBody: "Press P or click Resume to continue flying.",
+  pausedBlurBody: "Paused automatically when the canvas lost focus.",
+  pausedHiddenBody: "Paused automatically while the tab was hidden.",
+  controlsHint: "WASD: move · Space: fire · P: pause · Esc: exit canvas focus",
   enterFullscreen: "Fullscreen",
   exitFullscreen: "Exit fullscreen",
   fullscreenUnavailable: "Fullscreen is not available in this context.",
@@ -62,6 +77,7 @@ const EN: Messages = {
   statusIdle: "Idle (waiting for explicit init)",
   statusInitializing: "Initializing WebGPU view...",
   statusReady: "Ready",
+  statusPaused: "Paused",
   statusSuspended: "Suspended (zero drawable size)",
   statusDisposed: "Disposed",
   statusError: "Error",
@@ -95,13 +111,20 @@ const EN: Messages = {
 const ES: Messages = {
   htmlTitle: "Space War — Port WebGPU",
   heading: "Space War",
-  subtitle: "Vista previa encuadrada 600×900 con fondo espacial animado (I1 — sin jugabilidad todavía).",
+  subtitle: "Nave a 60 Hz fijos, disparo, HUD de 3 corazones y pausa (I2 — sin enemigos todavía).",
   backToPorts: "Todos los ports",
   projectLink: "Proyecto original",
   languageLabel: "Idioma",
   initButton: "Inicializar WebGPU",
   retryButton: "Reintentar",
   disposeButton: "Liberar vista",
+  pauseButton: "Pausar",
+  resumeButton: "Reanudar",
+  pausedTitle: "En pausa",
+  pausedManualBody: "Pulsa P o haz clic en Reanudar para seguir volando.",
+  pausedBlurBody: "Pausado automáticamente al perder el foco del canvas.",
+  pausedHiddenBody: "Pausado automáticamente mientras la pestaña estuvo oculta.",
+  controlsHint: "WASD: mover · Espacio: disparar · P: pausar · Esc: salir del foco",
   enterFullscreen: "Pantalla completa",
   exitFullscreen: "Salir de pantalla completa",
   fullscreenUnavailable: "Pantalla completa no está disponible en este contexto.",
@@ -110,6 +133,7 @@ const ES: Messages = {
   statusIdle: "Inactivo (esperando inicialización explícita)",
   statusInitializing: "Inicializando vista WebGPU...",
   statusReady: "Lista",
+  statusPaused: "En pausa",
   statusSuspended: "Suspendida (tamaño de dibujo cero)",
   statusDisposed: "Liberada",
   statusError: "Error",

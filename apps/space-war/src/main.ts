@@ -1,4 +1,4 @@
-import { createCamera2d, createView } from "@degu-gfx/core";
+import { createCamera2d, createInput, createTimeStepper, createView } from "@degu-gfx/core";
 import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -8,7 +8,7 @@ import {
   resolveAssetUrl,
 } from "./config.ts";
 import { getMessages } from "./i18n.ts";
-import { computePhysicalSize } from "./viewport.ts";
+import { bindCanvasInputHost } from "./input-host.ts";
 import { createSpaceWarController, type ControllerState } from "./view-controller.ts";
 import "./style.css";
 
@@ -94,6 +94,7 @@ function mountApp(): void {
   stage.dataset.baseUrl = resolveAssetUrl("");
 
   const canvas = document.createElement("canvas");
+  canvas.tabIndex = 0;
   canvas.setAttribute("aria-label", `${messages.heading} (${LOGICAL_WIDTH}×${LOGICAL_HEIGHT})`);
   stage.append(canvas);
 
@@ -103,21 +104,35 @@ function mountApp(): void {
 
   let fullscreenButton: HTMLButtonElement | undefined;
   let embedFeedback: HTMLDivElement | undefined;
+  let pauseButton: HTMLButtonElement;
   if (options.embed) {
     const toolbar = document.createElement("div");
     toolbar.className = "embed-toolbar";
+
+    pauseButton = document.createElement("button");
+    pauseButton.type = "button";
+    pauseButton.className = "compact";
+    pauseButton.dataset.action = "pause";
+    pauseButton.textContent = messages.pauseButton;
+    pauseButton.disabled = true;
 
     fullscreenButton = document.createElement("button");
     fullscreenButton.type = "button";
     fullscreenButton.className = "compact";
     fullscreenButton.textContent = messages.enterFullscreen;
-    toolbar.append(fullscreenButton);
+    toolbar.append(pauseButton, fullscreenButton);
     stage.append(toolbar);
 
     embedFeedback = document.createElement("div");
     embedFeedback.className = "embed-feedback";
     embedFeedback.hidden = true;
     stage.append(embedFeedback);
+  } else {
+    pauseButton = document.createElement("button");
+    pauseButton.type = "button";
+    pauseButton.dataset.action = "pause";
+    pauseButton.textContent = messages.pauseButton;
+    pauseButton.disabled = true;
   }
 
   stageWrap.append(stage);
@@ -146,7 +161,7 @@ function mountApp(): void {
     disposeButton.textContent = messages.disposeButton;
     disposeButton.disabled = true;
 
-    actions.append(initButton, disposeButton);
+    actions.append(initButton, pauseButton, disposeButton);
 
     const metrics = document.createElement("dl");
     metrics.className = "metrics";
@@ -169,11 +184,15 @@ function mountApp(): void {
     cssSizeValue = requireElement<HTMLElement>(metrics, '[data-metric="css"]');
     requireElement<HTMLElement>(metrics, '[data-metric="mode"]').textContent = messages.modeStandalone;
 
+    const controls = document.createElement("p");
+    controls.className = "note";
+    controls.textContent = messages.controlsHint;
+
     const note = document.createElement("p");
     note.className = "note";
     note.textContent = messages.probeNote;
 
-    panel.append(actions, metrics, note);
+    panel.append(actions, metrics, controls, note);
     main.append(panel);
   } else {
     initButton = document.createElement("button");
@@ -190,6 +209,20 @@ function mountApp(): void {
   root.replaceChildren(shell);
 
   let lastCssSize: readonly [number, number] = [0, 0];
+
+  function startAndFocus(): void {
+    inputHost.syncSize();
+    void controller.init().then(() => {
+      if (controller.getState().status === "ready" && !controller.getState().paused) {
+        inputHost.focusCanvas();
+      }
+    });
+  }
+
+  function resumePlay(): void {
+    controller.setPaused(false);
+    inputHost.focusCanvas();
+  }
 
   function renderErrorOverlay(code: string, detail: string): void {
     overlay.className = "overlay overlay--error";
@@ -234,10 +267,7 @@ function mountApp(): void {
     retry.type = "button";
     retry.className = "primary";
     retry.textContent = messages.retryButton;
-    retry.addEventListener("click", () => {
-      syncSize();
-      void controller.init();
-    });
+    retry.addEventListener("click", startAndFocus);
 
     overlay.replaceChildren(heading, body, ...extra, codeLine, retry);
   }
@@ -256,16 +286,51 @@ function mountApp(): void {
     start.type = "button";
     start.className = "primary";
     start.textContent = messages.initButton;
-    start.addEventListener("click", () => {
-      syncSize();
-      void controller.init();
-    });
+    start.addEventListener("click", startAndFocus);
 
     overlay.replaceChildren(heading, body, start);
   }
 
+  function renderPausedOverlay(state: ControllerState): void {
+    overlay.className = "overlay overlay--paused";
+    overlay.hidden = false;
+
+    const heading = document.createElement("h2");
+    heading.textContent = messages.pausedTitle;
+
+    const body = document.createElement("p");
+    if (state.pauseReason === "hidden") {
+      body.textContent = messages.pausedHiddenBody;
+    } else if (state.pauseReason === "blur") {
+      body.textContent = messages.pausedBlurBody;
+    } else {
+      body.textContent = messages.pausedManualBody;
+    }
+
+    const hint = document.createElement("p");
+    hint.className = "note";
+    hint.textContent = messages.controlsHint;
+
+    const resume = document.createElement("button");
+    resume.type = "button";
+    resume.className = "primary";
+    resume.textContent = messages.resumeButton;
+    resume.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+    resume.addEventListener("click", resumePlay);
+
+    overlay.replaceChildren(heading, body, hint, resume);
+  }
+
   function renderState(state: ControllerState): void {
     shell.dataset.state = state.status;
+    shell.dataset.paused = String(state.paused);
+    if (state.pauseReason) {
+      shell.dataset.pauseReason = state.pauseReason;
+    } else {
+      delete shell.dataset.pauseReason;
+    }
     if (state.error) {
       shell.dataset.errorCode = state.error.code;
     } else {
@@ -275,6 +340,8 @@ function mountApp(): void {
     const mounted = state.status === "ready" || state.status === "suspended";
     initButton.disabled = state.status === "initializing" || mounted;
     initButton.textContent = state.status === "error" ? messages.retryButton : messages.initButton;
+    pauseButton.disabled = !mounted;
+    pauseButton.textContent = state.paused ? messages.resumeButton : messages.pauseButton;
     disposeButton.disabled = state.status === "idle" || state.status === "disposed";
 
     if (statusValue) {
@@ -287,8 +354,13 @@ function mountApp(): void {
           statusValue.textContent = messages.statusInitializing;
           break;
         case "ready":
-          statusValue.textContent = messages.statusReady;
-          statusValue.className = "status-ready";
+          if (state.paused) {
+            statusValue.textContent = messages.statusPaused;
+            statusValue.className = "status-suspended";
+          } else {
+            statusValue.textContent = messages.statusReady;
+            statusValue.className = "status-ready";
+          }
           break;
         case "suspended":
           statusValue.textContent = messages.statusSuspended;
@@ -324,7 +396,11 @@ function mountApp(): void {
         break;
       }
       case "ready":
-        overlay.hidden = true;
+        if (state.paused) {
+          renderPausedOverlay(state);
+        } else {
+          overlay.hidden = true;
+        }
         break;
       case "suspended": {
         overlay.className = "overlay";
@@ -349,34 +425,10 @@ function mountApp(): void {
     canvas,
     createView: (target, color) => createView(target, color),
     createCamera: () => createCamera2d([LOGICAL_WIDTH, LOGICAL_HEIGHT]),
+    createTimeStepper: () => createTimeStepper(),
+    createInput: () => createInput(),
     onStateChange: renderState,
   });
-
-  function syncSize(): void {
-    const rect = canvas.getBoundingClientRect();
-    lastCssSize = [Math.round(rect.width), Math.round(rect.height)];
-    const [width, height] = computePhysicalSize(rect.width, rect.height, window.devicePixelRatio || 1);
-    controller.resize(width, height);
-  }
-
-  initButton.addEventListener("click", () => {
-    syncSize();
-    void controller.init();
-  });
-
-  disposeButton.addEventListener("click", () => {
-    controller.dispose();
-  });
-
-  const resizeObserver = new ResizeObserver(() => {
-    syncSize();
-  });
-  resizeObserver.observe(stage);
-
-  const onWindowResize = (): void => {
-    syncSize();
-  };
-  window.addEventListener("resize", onWindowResize);
 
   const onFullscreenChange = (): void => {
     if (!fullscreenButton) return;
@@ -384,6 +436,55 @@ function mountApp(): void {
     fullscreenButton.textContent = isFullscreen ? messages.exitFullscreen : messages.enterFullscreen;
   };
   document.addEventListener("fullscreenchange", onFullscreenChange);
+
+  const inputHost = bindCanvasInputHost({
+    canvas,
+    stage,
+    sink: {
+      pushInput: (event) => controller.pushInput(event),
+      resetPointer: () => controller.resetPointer(),
+      resize: (width, height) => controller.resize(width, height),
+      pauseForInterruption: (reason) => controller.setPaused(true, reason),
+      resetClock: () => controller.resetClock(),
+    },
+    onEscapeFocusExit: () => {
+      if (!pauseButton.disabled) {
+        pauseButton.focus();
+      } else if (fullscreenButton) {
+        fullscreenButton.focus();
+      } else if (!initButton.disabled) {
+        initButton.focus();
+      }
+    },
+    onCssSizeChange: (cssSize) => {
+      lastCssSize = cssSize;
+      if (cssSizeValue) {
+        cssSizeValue.textContent = formatSize(lastCssSize);
+      }
+    },
+    onPageHideDispose: () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      controller.dispose();
+    },
+  });
+
+  initButton.addEventListener("click", startAndFocus);
+
+  // Prevent mouse click from blurring the canvas and triggering auto-pause before click toggles state.
+  pauseButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+  });
+  pauseButton.addEventListener("click", () => {
+    if (controller.getState().paused) {
+      resumePlay();
+    } else {
+      controller.setPaused(true, "manual");
+    }
+  });
+
+  disposeButton.addEventListener("click", () => {
+    controller.dispose();
+  });
 
   if (fullscreenButton && embedFeedback) {
     const feedbackEl = embedFeedback;
@@ -408,16 +509,8 @@ function mountApp(): void {
     });
   }
 
-  const teardown = (): void => {
-    resizeObserver.disconnect();
-    window.removeEventListener("resize", onWindowResize);
-    document.removeEventListener("fullscreenchange", onFullscreenChange);
-    controller.dispose();
-  };
-  window.addEventListener("pagehide", teardown, { once: true });
-
   renderState(controller.getState());
-  syncSize();
+  inputHost.syncSize();
 }
 
 mountApp();
