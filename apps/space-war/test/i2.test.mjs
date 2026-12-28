@@ -222,6 +222,7 @@ function createFakeView() {
       setSprites(draws) {
         spriteCalls.push(draws);
       },
+      setColliderOverlays2d() {},
       draw() {},
       dispose() {
         disposeCount += 1;
@@ -300,6 +301,8 @@ function findPlayerAndBulletDraws(draws) {
   const playerRegionSlow1 = ATLAS_CLIPS.playerSlow.frames[1];
   const playerRegionFast0 = ATLAS_CLIPS.playerFast.frames[0];
   const playerRegionFast1 = ATLAS_CLIPS.playerFast.frames[1];
+  const playerRegionHurt0 = ATLAS_CLIPS.playerHurt.frames[0];
+  const playerRegionHurt1 = ATLAS_CLIPS.playerHurt.frames[1];
   const bulletRegion = ATLAS_CLIPS.playerBullet.frames[0];
   const heartRegion = ATLAS_CLIPS.heart.frames[0];
 
@@ -311,7 +314,9 @@ function findPlayerAndBulletDraws(draws) {
       matchRegion(d.region, playerRegionSlow0) ||
       matchRegion(d.region, playerRegionSlow1) ||
       matchRegion(d.region, playerRegionFast0) ||
-      matchRegion(d.region, playerRegionFast1),
+      matchRegion(d.region, playerRegionFast1) ||
+      matchRegion(d.region, playerRegionHurt0) ||
+      matchRegion(d.region, playerRegionHurt1),
   );
   const bulletDraws = draws.filter((d) => matchRegion(d.region, bulletRegion));
   const heartDraws = draws.filter((d) => matchRegion(d.region, heartRegion));

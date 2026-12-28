@@ -7,6 +7,12 @@ import {
   parsePageOptions,
   resolveAssetUrl,
 } from "./config.ts";
+import {
+  DEFAULT_ENEMY_COUNT,
+  MAX_ENEMY_COUNT,
+  MIN_ENEMY_COUNT,
+  QUICK_ENEMY_COUNT,
+} from "./enemies.ts";
 import { getMessages } from "./i18n.ts";
 import { bindCanvasInputHost } from "./input-host.ts";
 import { createSpaceWarController, type ControllerState } from "./view-controller.ts";
@@ -105,9 +111,18 @@ function mountApp(): void {
   let fullscreenButton: HTMLButtonElement | undefined;
   let embedFeedback: HTMLDivElement | undefined;
   let pauseButton: HTMLButtonElement;
+  let hitboxesButton: HTMLButtonElement;
   if (options.embed) {
     const toolbar = document.createElement("div");
     toolbar.className = "embed-toolbar";
+
+    hitboxesButton = document.createElement("button");
+    hitboxesButton.type = "button";
+    hitboxesButton.className = "compact";
+    hitboxesButton.dataset.action = "hitboxes";
+    hitboxesButton.textContent = messages.hitboxesButton;
+    hitboxesButton.setAttribute("aria-pressed", "false");
+    hitboxesButton.disabled = true;
 
     pauseButton = document.createElement("button");
     pauseButton.type = "button";
@@ -120,7 +135,7 @@ function mountApp(): void {
     fullscreenButton.type = "button";
     fullscreenButton.className = "compact";
     fullscreenButton.textContent = messages.enterFullscreen;
-    toolbar.append(pauseButton, fullscreenButton);
+    toolbar.append(hitboxesButton, pauseButton, fullscreenButton);
     stage.append(toolbar);
 
     embedFeedback = document.createElement("div");
@@ -128,6 +143,13 @@ function mountApp(): void {
     embedFeedback.hidden = true;
     stage.append(embedFeedback);
   } else {
+    hitboxesButton = document.createElement("button");
+    hitboxesButton.type = "button";
+    hitboxesButton.dataset.action = "hitboxes";
+    hitboxesButton.textContent = messages.hitboxesButton;
+    hitboxesButton.setAttribute("aria-pressed", "false");
+    hitboxesButton.disabled = true;
+
     pauseButton = document.createElement("button");
     pauseButton.type = "button";
     pauseButton.dataset.action = "pause";
@@ -140,9 +162,15 @@ function mountApp(): void {
 
   let initButton: HTMLButtonElement;
   let disposeButton: HTMLButtonElement;
+  let enemyCountInput: HTMLInputElement | undefined;
+  let enemyPresetButton: HTMLButtonElement | undefined;
+  let enemyCountFeedback: HTMLParagraphElement | undefined;
   let statusValue: HTMLElement | undefined;
   let drawableValue: HTMLElement | undefined;
   let cssSizeValue: HTMLElement | undefined;
+  let enemiesValue: HTMLElement | undefined;
+  let heartsValue: HTMLElement | undefined;
+  let hitboxesValue: HTMLElement | undefined;
 
   if (!options.embed) {
     const panel = document.createElement("aside");
@@ -161,12 +189,47 @@ function mountApp(): void {
     disposeButton.textContent = messages.disposeButton;
     disposeButton.disabled = true;
 
-    actions.append(initButton, pauseButton, disposeButton);
+    actions.append(initButton, pauseButton, hitboxesButton, disposeButton);
+
+    const configWrap = document.createElement("div");
+    configWrap.className = "config-row";
+
+    const enemyLabel = document.createElement("label");
+    enemyLabel.htmlFor = "enemy-count-input";
+    enemyLabel.textContent = messages.enemyCountLabel;
+
+    const enemyControls = document.createElement("div");
+    enemyControls.className = "config-controls";
+
+    enemyCountInput = document.createElement("input");
+    enemyCountInput.id = "enemy-count-input";
+    enemyCountInput.type = "number";
+    enemyCountInput.min = String(MIN_ENEMY_COUNT);
+    enemyCountInput.max = String(MAX_ENEMY_COUNT);
+    enemyCountInput.step = "1";
+    enemyCountInput.inputMode = "numeric";
+    enemyCountInput.value = String(DEFAULT_ENEMY_COUNT);
+
+    enemyPresetButton = document.createElement("button");
+    enemyPresetButton.type = "button";
+    enemyPresetButton.dataset.action = "preset-n3";
+    enemyPresetButton.textContent = messages.enemyPresetThree;
+
+    enemyControls.append(enemyCountInput, enemyPresetButton);
+
+    enemyCountFeedback = document.createElement("p");
+    enemyCountFeedback.className = "config-feedback";
+    enemyCountFeedback.hidden = true;
+
+    configWrap.append(enemyLabel, enemyControls, enemyCountFeedback);
 
     const metrics = document.createElement("dl");
     metrics.className = "metrics";
     metrics.innerHTML = `
       <div><dt></dt><dd data-metric="status"></dd></div>
+      <div><dt></dt><dd data-metric="enemies">0</dd></div>
+      <div><dt></dt><dd data-metric="hearts">3</dd></div>
+      <div><dt></dt><dd data-metric="hitboxes"></dd></div>
       <div><dt></dt><dd data-metric="viewport">${LOGICAL_WIDTH}×${LOGICAL_HEIGHT}</dd></div>
       <div><dt></dt><dd data-metric="drawable">0×0</dd></div>
       <div><dt></dt><dd data-metric="css">0×0</dd></div>
@@ -174,12 +237,18 @@ function mountApp(): void {
     `;
     const dts = metrics.querySelectorAll("dt");
     if (dts[0]) dts[0].textContent = messages.statusLabel;
-    if (dts[1]) dts[1].textContent = messages.viewportLabel;
-    if (dts[2]) dts[2].textContent = messages.drawableLabel;
-    if (dts[3]) dts[3].textContent = messages.cssSizeLabel;
-    if (dts[4]) dts[4].textContent = messages.modeLabel;
+    if (dts[1]) dts[1].textContent = messages.enemiesRemainingLabel;
+    if (dts[2]) dts[2].textContent = messages.heartsLabel;
+    if (dts[3]) dts[3].textContent = messages.hitboxesLabel;
+    if (dts[4]) dts[4].textContent = messages.viewportLabel;
+    if (dts[5]) dts[5].textContent = messages.drawableLabel;
+    if (dts[6]) dts[6].textContent = messages.cssSizeLabel;
+    if (dts[7]) dts[7].textContent = messages.modeLabel;
 
     statusValue = requireElement<HTMLElement>(metrics, '[data-metric="status"]');
+    enemiesValue = requireElement<HTMLElement>(metrics, '[data-metric="enemies"]');
+    heartsValue = requireElement<HTMLElement>(metrics, '[data-metric="hearts"]');
+    hitboxesValue = requireElement<HTMLElement>(metrics, '[data-metric="hitboxes"]');
     drawableValue = requireElement<HTMLElement>(metrics, '[data-metric="drawable"]');
     cssSizeValue = requireElement<HTMLElement>(metrics, '[data-metric="css"]');
     requireElement<HTMLElement>(metrics, '[data-metric="mode"]').textContent = messages.modeStandalone;
@@ -192,7 +261,7 @@ function mountApp(): void {
     note.className = "note";
     note.textContent = messages.probeNote;
 
-    panel.append(actions, metrics, controls, note);
+    panel.append(actions, configWrap, metrics, controls, note);
     main.append(panel);
   } else {
     initButton = document.createElement("button");
@@ -323,9 +392,32 @@ function mountApp(): void {
     overlay.replaceChildren(heading, body, hint, resume);
   }
 
+  function renderEndedOverlay(phase: "defeat" | "victory"): void {
+    overlay.className = "overlay overlay--ended";
+    overlay.hidden = false;
+
+    const heading = document.createElement("h2");
+    heading.textContent = phase === "victory" ? messages.victoryTitle : messages.defeatTitle;
+
+    const body = document.createElement("p");
+    body.textContent = phase === "victory" ? messages.victoryBody : messages.defeatBody;
+
+    const resetButton = document.createElement("button");
+    resetButton.type = "button";
+    resetButton.className = "primary";
+    resetButton.textContent = messages.disposeButton;
+    resetButton.addEventListener("click", () => {
+      controller.dispose();
+    });
+
+    overlay.replaceChildren(heading, body, resetButton);
+  }
+
   function renderState(state: ControllerState): void {
     shell.dataset.state = state.status;
+    shell.dataset.phase = state.phase;
     shell.dataset.paused = String(state.paused);
+    shell.dataset.hitboxes = String(state.showHitboxes);
     if (state.pauseReason) {
       shell.dataset.pauseReason = state.pauseReason;
     } else {
@@ -340,8 +432,10 @@ function mountApp(): void {
     const mounted = state.status === "ready" || state.status === "suspended";
     initButton.disabled = state.status === "initializing" || mounted;
     initButton.textContent = state.status === "error" ? messages.retryButton : messages.initButton;
-    pauseButton.disabled = !mounted;
+    pauseButton.disabled = !mounted || state.phase !== "playing";
     pauseButton.textContent = state.paused ? messages.resumeButton : messages.pauseButton;
+    hitboxesButton.disabled = !mounted;
+    hitboxesButton.setAttribute("aria-pressed", String(state.showHitboxes));
     disposeButton.disabled = state.status === "idle" || state.status === "disposed";
 
     if (statusValue) {
@@ -354,7 +448,13 @@ function mountApp(): void {
           statusValue.textContent = messages.statusInitializing;
           break;
         case "ready":
-          if (state.paused) {
+          if (state.phase === "victory") {
+            statusValue.textContent = messages.statusVictory;
+            statusValue.className = "status-ready";
+          } else if (state.phase === "defeat") {
+            statusValue.textContent = messages.statusDefeat;
+            statusValue.className = "status-error";
+          } else if (state.paused) {
             statusValue.textContent = messages.statusPaused;
             statusValue.className = "status-suspended";
           } else {
@@ -376,6 +476,15 @@ function mountApp(): void {
       }
     }
 
+    if (enemiesValue) {
+      enemiesValue.textContent = String(state.remainingEnemies);
+    }
+    if (heartsValue) {
+      heartsValue.textContent = String(state.playerHealth);
+    }
+    if (hitboxesValue) {
+      hitboxesValue.textContent = state.showHitboxes ? messages.hitboxesOn : messages.hitboxesOff;
+    }
     if (drawableValue) {
       drawableValue.textContent = formatSize(state.drawableSize);
     }
@@ -396,7 +505,9 @@ function mountApp(): void {
         break;
       }
       case "ready":
-        if (state.paused) {
+        if (state.phase === "defeat" || state.phase === "victory") {
+          renderEndedOverlay(state.phase);
+        } else if (state.paused) {
           renderPausedOverlay(state);
         } else {
           overlay.hidden = true;
@@ -427,6 +538,7 @@ function mountApp(): void {
     createCamera: () => createCamera2d([LOGICAL_WIDTH, LOGICAL_HEIGHT]),
     createTimeStepper: () => createTimeStepper(),
     createInput: () => createInput(),
+    enemyCount: DEFAULT_ENEMY_COUNT,
     onStateChange: renderState,
   });
 
@@ -447,9 +559,15 @@ function mountApp(): void {
       pauseForInterruption: (reason) => controller.setPaused(true, reason),
       resetClock: () => controller.resetClock(),
     },
+    shouldCaptureTab: () => {
+      const current = controller.getState();
+      return current.status === "ready" && !current.paused && current.phase === "playing";
+    },
     onEscapeFocusExit: () => {
       if (!pauseButton.disabled) {
         pauseButton.focus();
+      } else if (!hitboxesButton.disabled) {
+        hitboxesButton.focus();
       } else if (fullscreenButton) {
         fullscreenButton.focus();
       } else if (!initButton.disabled) {
@@ -468,7 +586,46 @@ function mountApp(): void {
     },
   });
 
-  initButton.addEventListener("click", startAndFocus);
+  function applyEnemyCountFromValue(raw: string | number): void {
+    const valid = controller.setEnemyCount(raw);
+    if (!enemyCountInput || !enemyCountFeedback) return;
+    if (!valid) {
+      enemyCountInput.setAttribute("aria-invalid", "true");
+      enemyCountFeedback.className = "config-feedback config-feedback--error";
+      enemyCountFeedback.textContent = messages.enemyCountInvalid;
+      enemyCountFeedback.hidden = false;
+      return;
+    }
+    enemyCountInput.removeAttribute("aria-invalid");
+    const currentStatus = controller.getState().status;
+    if (currentStatus === "ready" || currentStatus === "suspended") {
+      enemyCountFeedback.className = "config-feedback";
+      enemyCountFeedback.textContent = messages.enemyCountNextRun;
+      enemyCountFeedback.hidden = false;
+    } else {
+      enemyCountFeedback.hidden = true;
+    }
+  }
+
+  enemyCountInput?.addEventListener("input", () => {
+    if (enemyCountInput) {
+      applyEnemyCountFromValue(enemyCountInput.value);
+    }
+  });
+
+  enemyPresetButton?.addEventListener("click", () => {
+    if (enemyCountInput) {
+      enemyCountInput.value = String(QUICK_ENEMY_COUNT);
+    }
+    applyEnemyCountFromValue(QUICK_ENEMY_COUNT);
+  });
+
+  initButton.addEventListener("click", () => {
+    if (enemyCountFeedback && enemyCountInput?.getAttribute("aria-invalid") !== "true") {
+      enemyCountFeedback.hidden = true;
+    }
+    startAndFocus();
+  });
 
   // Prevent mouse click from blurring the canvas and triggering auto-pause before click toggles state.
   pauseButton.addEventListener("mousedown", (event) => {
@@ -482,7 +639,17 @@ function mountApp(): void {
     }
   });
 
+  hitboxesButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+  });
+  hitboxesButton.addEventListener("click", () => {
+    controller.toggleHitboxes();
+  });
+
   disposeButton.addEventListener("click", () => {
+    if (enemyCountFeedback && enemyCountInput?.getAttribute("aria-invalid") !== "true") {
+      enemyCountFeedback.hidden = true;
+    }
     controller.dispose();
   });
 

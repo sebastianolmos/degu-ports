@@ -7,6 +7,11 @@ import {
   type AnimationState,
 } from "./animation.ts";
 import { ATLAS_CLIPS, type SpriteImageMap } from "./atlas.ts";
+import {
+  ENEMY_BULLET_HITBOX_RADIUS,
+  PLAYER_HITBOX_RADIUS,
+  circlesCollideNdc,
+} from "./collisions.ts";
 import { ASPECT_SCALE_Y, buildSquareNdcTransform, ndcTransformToClip } from "./transform.ts";
 
 export const PLAYER_ACC = 0.01;
@@ -26,6 +31,8 @@ export const BULLET_OFFSET_Y = 0.06;
 export const BULLET_RELOAD_TIME = 0.4;
 export const BULLET_DESPAWN_Y = 1.2;
 
+export const HURTED_TIME = 1.5;
+
 export const HEART_COUNT_INITIAL = 3;
 export const HEART_SIZE = 1;
 export const HEART1_POS_X = -0.9;
@@ -34,7 +41,18 @@ export const HEARTS_SPACING_X = 0.15;
 
 const WHITE_TINT: readonly [number, number, number] = [1, 1, 1];
 
-export type PlayerAnimKey = "slow" | "fast";
+export type PlayerAnimKey = "slow" | "fast" | "hurt";
+
+export interface EnemyBulletHitTarget {
+  readonly archetype: 0 | 1 | 2;
+  readonly x: number;
+  readonly y: number;
+  vy: number;
+  canCollide: boolean;
+  isExploding: boolean;
+  animKey: "shooted" | "explode";
+  animation: AnimationState;
+}
 
 export interface PlayerInputSnapshot {
   readonly up: boolean;
@@ -49,6 +67,8 @@ export interface PlayerBullet {
   x: number;
   y: number;
   vy: number;
+  canCollide: boolean;
+  toDelete: boolean;
 }
 
 export interface PlayerState {
@@ -62,6 +82,11 @@ export interface PlayerState {
   hearts: number;
   nextBulletId: number;
   bullets: PlayerBullet[];
+  health: number;
+  isHurted: boolean;
+  hurtTimer: number;
+  isExploding: boolean;
+  canCollide: boolean;
 }
 
 export const NEUTRAL_PLAYER_INPUT: PlayerInputSnapshot = {
@@ -89,6 +114,11 @@ export function createPlayerState(): PlayerState {
     hearts: HEART_COUNT_INITIAL,
     nextBulletId: 0,
     bullets: [],
+    health: HEART_COUNT_INITIAL,
+    isHurted: false,
+    hurtTimer: 0,
+    isExploding: false,
+    canCollide: true,
   };
 }
 
@@ -127,7 +157,18 @@ function setPlayerAnimation(player: PlayerState, nextKey: PlayerAnimKey): void {
   resetAnimation(player.animation);
 }
 
-/** Advances player bullets upward and removes bullets that exit above the playfield. */
+function getEnemyBulletExplodeClip(archetype: 0 | 1 | 2) {
+  switch (archetype) {
+    case 0:
+      return ATLAS_CLIPS.enemy0.bulletExplode;
+    case 1:
+      return ATLAS_CLIPS.enemy1.bulletExplode;
+    case 2:
+      return ATLAS_CLIPS.enemy2.bulletExplode;
+  }
+}
+
+/** Advances player bullets upward and removes bullets that exit above the playfield or hit an enemy. */
 export function updatePlayerBullets(player: PlayerState, deltaSeconds: number): void {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
     return;
@@ -135,7 +176,7 @@ export function updatePlayerBullets(player: PlayerState, deltaSeconds: number): 
 
   const kept: PlayerBullet[] = [];
   for (const bullet of player.bullets) {
-    if (bullet.y > BULLET_DESPAWN_Y) {
+    if (bullet.y > BULLET_DESPAWN_Y || bullet.toDelete) {
       continue;
     }
     bullet.y += bullet.vy * deltaSeconds * ASPECT_SCALE_Y;
@@ -146,24 +187,38 @@ export function updatePlayerBullets(player: PlayerState, deltaSeconds: number): 
 
 /**
  * Advances the player ship by one fixed tick.
- * Applies symmetric opposite-key cancellation on both axes (DEV-4) and exact 12 fps playback (DEV-8).
+ * Applies symmetric opposite-key cancellation on both axes (DEV-4), exact 12 fps playback (DEV-8),
+ * hurt invulnerability (1.5 s), and enemy bullet damage.
  */
 export function updatePlayer(
   player: PlayerState,
   input: PlayerInputSnapshot,
   deltaSeconds: number,
+  enemyBullets: readonly EnemyBulletHitTarget[] = [],
 ): void {
-  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || player.isExploding || player.health <= 0) {
     return;
+  }
+
+  if (player.hurtTimer > HURTED_TIME && player.isHurted) {
+    player.isHurted = false;
+    setPlayerAnimation(player, "slow");
+    player.hurtTimer = 0;
+  } else {
+    player.hurtTimer += deltaSeconds;
   }
 
   if (input.up) {
     player.vy += PLAYER_ACC;
-    setPlayerAnimation(player, "fast");
+    if (player.animKey === "slow" && !player.isHurted) {
+      setPlayerAnimation(player, "fast");
+    }
   }
   if (input.down) {
     player.vy -= PLAYER_ACC;
-    setPlayerAnimation(player, "slow");
+    if (player.animKey === "fast" && !player.isHurted) {
+      setPlayerAnimation(player, "slow");
+    }
   }
 
   if (input.right) {
@@ -179,6 +234,8 @@ export function updatePlayer(
       x: player.x,
       y: player.y + BULLET_OFFSET_Y,
       vy: BULLET_SPEED,
+      canCollide: true,
+      toDelete: false,
     });
     player.nextBulletId += 1;
     player.reloadTimer = 0;
@@ -213,6 +270,42 @@ export function updatePlayer(
   player.x = nextX;
   player.y = nextY;
 
+  if (player.canCollide && !player.isHurted) {
+    for (const bullet of enemyBullets) {
+      if (!bullet.canCollide || bullet.isExploding) continue;
+      if (
+        circlesCollideNdc(
+          { x: player.x, y: player.y, radius: PLAYER_HITBOX_RADIUS },
+          { x: bullet.x, y: bullet.y, radius: ENEMY_BULLET_HITBOX_RADIUS },
+        )
+      ) {
+        bullet.vy = 0;
+        bullet.canCollide = false;
+        bullet.isExploding = true;
+        bullet.animKey = "explode";
+        const explodeClip = getEnemyBulletExplodeClip(bullet.archetype);
+        bullet.animation = createAnimationState({
+          frameCount: explodeClip.frames.length,
+          fps: explodeClip.fps,
+          loop: explodeClip.loop,
+        });
+
+        player.health = Math.max(0, player.health - 1);
+        player.hearts = Math.max(0, player.hearts - 1);
+        player.hurtTimer = 0;
+
+        if (player.health > 0) {
+          player.isHurted = true;
+          setPlayerAnimation(player, "hurt");
+        } else {
+          player.canCollide = false;
+          player.isExploding = true;
+        }
+        break;
+      }
+    }
+  }
+
   advanceAnimation(player.animation, deltaSeconds);
 }
 
@@ -221,7 +314,12 @@ export function buildPlayerSprites(
   images: SpriteImageMap,
   worldToClip: Transform2d,
 ): Sprite2d[] {
-  const clip = player.animKey === "fast" ? ATLAS_CLIPS.playerFast : ATLAS_CLIPS.playerSlow;
+  const clip =
+    player.animKey === "fast"
+      ? ATLAS_CLIPS.playerFast
+      : player.animKey === "hurt"
+        ? ATLAS_CLIPS.playerHurt
+        : ATLAS_CLIPS.playerSlow;
   const region = clip.frames[getAnimationFrameIndex(player.animation)];
   if (!region) return [];
   return [

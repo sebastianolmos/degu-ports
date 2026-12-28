@@ -180,6 +180,10 @@ body {
   background: rgba(5, 8, 17, 0.56);
 }
 
+.overlay--ended {
+  background: rgba(5, 8, 17, 0.72);
+}
+
 .overlay[hidden] {
   display: none;
 }
@@ -295,10 +299,56 @@ button.primary {
   font-weight: 600;
 }
 
+button[aria-pressed="true"] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
 button.compact {
   padding: 0.3rem 0.6rem;
   font-size: 0.78rem;
   background: rgba(14, 20, 36, 0.82);
+}
+
+.config-row {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.config-row label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.config-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.config-controls input {
+  width: 5.5rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  font-size: 0.875rem;
+  background: #0a101f;
+  color: var(--text);
+}
+
+.config-controls input[aria-invalid="true"] {
+  border-color: var(--danger-border);
+}
+
+.config-feedback {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.config-feedback--error {
+  color: var(--danger-text);
 }
 
 dl.metrics {

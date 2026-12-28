@@ -160,6 +160,7 @@ function createMockView(calls, onSize) {
       calls?.push(["releaseSpriteImage"]);
     },
     setSprites() {},
+    setColliderOverlays2d() {},
     dispose() {
       calls?.push(["dispose"]);
     },

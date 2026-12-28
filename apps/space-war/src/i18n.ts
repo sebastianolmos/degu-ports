@@ -12,10 +12,24 @@ export interface Messages {
   readonly disposeButton: string;
   readonly pauseButton: string;
   readonly resumeButton: string;
+  readonly hitboxesButton: string;
+  readonly hitboxesOn: string;
+  readonly hitboxesOff: string;
+  readonly hitboxesLabel: string;
+  readonly enemyCountLabel: string;
+  readonly enemyPresetThree: string;
+  readonly enemyCountInvalid: string;
+  readonly enemyCountNextRun: string;
+  readonly enemiesRemainingLabel: string;
+  readonly heartsLabel: string;
   readonly pausedTitle: string;
   readonly pausedManualBody: string;
   readonly pausedBlurBody: string;
   readonly pausedHiddenBody: string;
+  readonly defeatTitle: string;
+  readonly defeatBody: string;
+  readonly victoryTitle: string;
+  readonly victoryBody: string;
   readonly controlsHint: string;
   readonly enterFullscreen: string;
   readonly exitFullscreen: string;
@@ -26,6 +40,8 @@ export interface Messages {
   readonly statusInitializing: string;
   readonly statusReady: string;
   readonly statusPaused: string;
+  readonly statusDefeat: string;
+  readonly statusVictory: string;
   readonly statusSuspended: string;
   readonly statusDisposed: string;
   readonly statusError: string;
@@ -55,7 +71,7 @@ export interface Messages {
 const EN: Messages = {
   htmlTitle: "Space War — WebGPU Port",
   heading: "Space War",
-  subtitle: "Fixed 60 Hz ship flight, shooting, 3-heart HUD, and pause (I2 — no enemies yet).",
+  subtitle: "Enemy waves, projectiles, collisions, damage, and hitboxes (I3 — interim end state).",
   backToPorts: "All ports",
   projectLink: "Original project",
   languageLabel: "Language",
@@ -64,11 +80,25 @@ const EN: Messages = {
   disposeButton: "Dispose view",
   pauseButton: "Pause",
   resumeButton: "Resume",
+  hitboxesButton: "Hitboxes",
+  hitboxesOn: "On",
+  hitboxesOff: "Off",
+  hitboxesLabel: "Hitboxes",
+  enemyCountLabel: "Enemies (N, 1–99)",
+  enemyPresetThree: "N = 3",
+  enemyCountInvalid: "Enter an integer between 1 and 99.",
+  enemyCountNextRun: "Applies on the next run (dispose and initialize again).",
+  enemiesRemainingLabel: "Enemies remaining",
+  heartsLabel: "Hearts",
   pausedTitle: "Paused",
   pausedManualBody: "Press P or click Resume to continue flying.",
   pausedBlurBody: "Paused automatically when the canvas lost focus.",
   pausedHiddenBody: "Paused automatically while the tab was hidden.",
-  controlsHint: "WASD: move · Space: fire · P: pause · Esc: exit canvas focus",
+  defeatTitle: "Ship destroyed (I3 interim)",
+  defeatBody: "All 3 hearts were lost. Dispose the view and initialize again to start a new run.",
+  victoryTitle: "All enemies cleared (I3 interim)",
+  victoryBody: "Every enemy wave was defeated. Dispose the view and initialize again to play again.",
+  controlsHint: "WASD: move · Space: fire · P: pause · Tab: hitboxes · Esc: exit canvas focus",
   enterFullscreen: "Fullscreen",
   exitFullscreen: "Exit fullscreen",
   fullscreenUnavailable: "Fullscreen is not available in this context.",
@@ -78,6 +108,8 @@ const EN: Messages = {
   statusInitializing: "Initializing WebGPU view...",
   statusReady: "Ready",
   statusPaused: "Paused",
+  statusDefeat: "Defeat (interim)",
+  statusVictory: "Victory (interim)",
   statusSuspended: "Suspended (zero drawable size)",
   statusDisposed: "Disposed",
   statusError: "Error",
@@ -111,7 +143,7 @@ const EN: Messages = {
 const ES: Messages = {
   htmlTitle: "Space War — Port WebGPU",
   heading: "Space War",
-  subtitle: "Nave a 60 Hz fijos, disparo, HUD de 3 corazones y pausa (I2 — sin enemigos todavía).",
+  subtitle: "Oleadas enemigas, proyectiles, colisiones, daño y hitboxes (I3 — fin interino).",
   backToPorts: "Todos los ports",
   projectLink: "Proyecto original",
   languageLabel: "Idioma",
@@ -120,11 +152,25 @@ const ES: Messages = {
   disposeButton: "Liberar vista",
   pauseButton: "Pausar",
   resumeButton: "Reanudar",
+  hitboxesButton: "Hitboxes",
+  hitboxesOn: "Visibles",
+  hitboxesOff: "Ocultas",
+  hitboxesLabel: "Hitboxes",
+  enemyCountLabel: "Enemigos (N, 1–99)",
+  enemyPresetThree: "N = 3",
+  enemyCountInvalid: "Ingresa un número entero entre 1 y 99.",
+  enemyCountNextRun: "Se aplicará en la próxima partida (libera e inicializa nuevamente).",
+  enemiesRemainingLabel: "Enemigos restantes",
+  heartsLabel: "Corazones",
   pausedTitle: "En pausa",
   pausedManualBody: "Pulsa P o haz clic en Reanudar para seguir volando.",
   pausedBlurBody: "Pausado automáticamente al perder el foco del canvas.",
   pausedHiddenBody: "Pausado automáticamente mientras la pestaña estuvo oculta.",
-  controlsHint: "WASD: mover · Espacio: disparar · P: pausar · Esc: salir del foco",
+  defeatTitle: "Nave destruida (I3 interino)",
+  defeatBody: "Se perdieron los 3 corazones. Libera la vista e inicializa nuevamente para otra partida.",
+  victoryTitle: "Enemigos eliminados (I3 interino)",
+  victoryBody: "Todas las oleadas fueron derrotadas. Libera la vista e inicializa nuevamente para jugar otra vez.",
+  controlsHint: "WASD: mover · Espacio: disparar · P: pausar · Tab: hitboxes · Esc: salir del foco",
   enterFullscreen: "Pantalla completa",
   exitFullscreen: "Salir de pantalla completa",
   fullscreenUnavailable: "Pantalla completa no está disponible en este contexto.",
@@ -134,6 +180,8 @@ const ES: Messages = {
   statusInitializing: "Inicializando vista WebGPU...",
   statusReady: "Lista",
   statusPaused: "En pausa",
+  statusDefeat: "Derrota (interino)",
+  statusVictory: "Victoria (interino)",
   statusSuspended: "Suspendida (tamaño de dibujo cero)",
   statusDisposed: "Liberada",
   statusError: "Error",

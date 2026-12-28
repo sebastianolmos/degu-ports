@@ -65,6 +65,7 @@ Related documents:
 
 ### I3 — Waves, Enemy Projectiles, Collisions, Damage, and Hitboxes
 
+- **Status:** Completed and approved (base `887039d0`). Automated checks passed (`typecheck`, `build`, `37 / 37` tests, `/space-war/` preview routes & 7 PNG MIME checks) and manual real-WebGPU visual review approved by developer (2026-12-28) for `SW-I3-01`..`SW-I3-11`. See [active.md](./active.md) and [verification.md](./verification.md).
 - **Dependencies:** `I2` (fixed 60 Hz simulation loop, player ship, player bullets, 3-heart HUD, keyboard input, `Esc` focus exit).
 - **Scope:**
   - Implement all 3 enemy archetypes (`Enemy 0` red diagonal volley + shifting safe lane + lone-enemy alternating safe zone, `Enemy 1` orange clockwise rectangle patrol, `Enemy 2` pink accelerating elliptical orbit), enemy entry activation at `y < 0.95`, enemy bullets (`rotation = π`, despawn `y < -1.1`), and 9-frame enemy / 6-frame bullet explosions.

@@ -16,6 +16,7 @@ export interface CanvasInputHostOptions {
   readonly stage: HTMLElement;
   readonly sink: InputHostSink;
   readonly onEscapeFocusExit: () => void;
+  readonly shouldCaptureTab?: () => boolean;
   readonly onCssSizeChange?: (cssSize: readonly [number, number]) => void;
   readonly onPageHideDispose?: () => void;
   readonly doc?: Document;
@@ -51,6 +52,7 @@ export function bindCanvasInputHost(options: CanvasInputHostOptions): CanvasInpu
     stage,
     sink,
     onEscapeFocusExit,
+    shouldCaptureTab,
     onCssSizeChange,
     onPageHideDispose,
     doc = document,
@@ -140,6 +142,22 @@ export function bindCanvasInputHost(options: CanvasInputHostOptions): CanvasInpu
         blur("blur");
         onEscapeFocusExit();
       }
+      return;
+    }
+
+    if (event.code === "Tab") {
+      if (down) {
+        if (!shouldCaptureTab?.()) {
+          return;
+        }
+        event.preventDefault();
+      }
+      sink.pushInput({
+        type: "key",
+        code: event.code,
+        down,
+        repeat: event.repeat,
+      });
       return;
     }
 

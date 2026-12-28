@@ -215,6 +215,7 @@ function createFakeView() {
       setSprites(draws) {
         spriteCalls.push(draws);
       },
+      setColliderOverlays2d() {},
       draw() {
         drawCount += 1;
       },

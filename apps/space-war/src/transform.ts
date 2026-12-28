@@ -61,6 +61,24 @@ export function buildSquareNdcTransform(x: number, y: number, scale: number): Tr
   );
 }
 
+/** Builds an aspect-corrected square transform rotated 180 degrees in original NDC coordinates. */
+export function buildFlippedSquareNdcTransform(x: number, y: number, scale: number): Transform2d {
+  return composeTransform(
+    scaleTransform(-scale, -scale * ASPECT_SCALE_Y),
+    translationTransform(x, y),
+  );
+}
+
+/** Converts an original NDC position to logical 600x900 world coordinates. */
+export function ndcToWorldPoint(x: number, y: number): readonly [number, number] {
+  return [x * (LOGICAL_WIDTH / 2), y * (LOGICAL_HEIGHT / 2)];
+}
+
+/** Converts an original aspect-corrected NDC hitbox radius to logical world units. */
+export function ndcRadiusToWorld(radius: number): number {
+  return radius * (LOGICAL_WIDTH / 2);
+}
+
 /** Transforms a local NDC matrix through logical world space into clip space. */
 export function ndcTransformToClip(ndcLocal: Transform2d, worldToClip: Transform2d): Transform2d {
   return composeTransform(composeTransform(ndcLocal, NDC_TO_WORLD_TRANSFORM), worldToClip);
