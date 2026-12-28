@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DeguError, createView } from "@degu-gfx/core";
+import { SHEET_SPECS } from "../src/atlas.ts";
 import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -12,6 +13,64 @@ import {
 import { getMessages } from "../src/i18n.ts";
 import { computePhysicalSize } from "../src/viewport.ts";
 import { createSpaceWarController } from "../src/view-controller.ts";
+
+function createFakeSheetBytes() {
+  return Object.fromEntries(
+    SHEET_SPECS.map((spec, idx) => [spec.key, new Uint8Array([idx + 1])]),
+  );
+}
+
+function createFakeCamera() {
+  return {
+    frame([w, h]) {
+      if (w <= 0 || h <= 0) return undefined;
+      return {
+        worldToClip: [
+          [2 / w, 0],
+          [0, 2 / h],
+          [0, 0],
+        ],
+        clipRect: { origin: [0, 0], size: [w, h] },
+        worldToPixel: ([x, y]) => [x, y],
+        pixelToWorld: ([x, y]) => [x, y],
+        zoomAt: (_pixel, zoom) => ({ center: [0, 0], zoom }),
+        dispose() {},
+      };
+    },
+  };
+}
+
+function createMockView(calls, onSize) {
+  let width = 0;
+  let height = 0;
+  let nextId = 1;
+  return {
+    resize(nextWidth, nextHeight) {
+      width = nextWidth;
+      height = nextHeight;
+      onSize?.(nextWidth, nextHeight);
+      calls?.push(["resize", nextWidth, nextHeight]);
+    },
+    draw() {
+      calls?.push(["draw"]);
+    },
+    drawableSize() {
+      return [width, height];
+    },
+    setSceneClip() {},
+    registerSpriteImage() {
+      calls?.push(["registerSpriteImage"]);
+      return /** @type {import("@degu-gfx/core").SpriteImageId} */ ({ id: nextId++ });
+    },
+    releaseSpriteImage() {
+      calls?.push(["releaseSpriteImage"]);
+    },
+    setSprites() {},
+    dispose() {
+      calls?.push(["dispose"]);
+    },
+  };
+}
 
 test("parsePageOptions and buildModeSearch handle embed and language modes", () => {
   assert.deepEqual(parsePageOptions("", "en-US"), { embed: false, lang: "en" });
@@ -74,21 +133,12 @@ test("controller mounts explicitly, resizes, suspends, disposes idempotently, an
     canvas: /** @type {HTMLCanvasElement} */ ({}),
     createView: async () => {
       mountCount += 1;
-      return {
-        resize(width, height) {
-          calls.push(["resize", width, height]);
-        },
-        draw() {
-          calls.push(["draw"]);
-        },
-        drawableSize() {
-          return [400, 600];
-        },
-        dispose() {
-          calls.push(["dispose"]);
-        },
-      };
+      return createMockView(calls);
     },
+    createCamera: async () => createFakeCamera(),
+    loadSheetBytes: async () => createFakeSheetBytes(),
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
   });
 
   assert.equal(controller.getState().status, "idle");
@@ -101,10 +151,14 @@ test("controller mounts explicitly, resizes, suspends, disposes idempotently, an
   assert.equal(mountCount, 1);
   assert.equal(controller.getState().status, "ready");
   assert.deepEqual(controller.getState().drawableSize, [400, 600]);
-  assert.deepEqual(calls, [
-    ["resize", 400, 600],
-    ["draw"],
-  ]);
+  assert.equal(calls.filter((entry) => entry[0] === "registerSpriteImage").length, 7);
+  assert.deepEqual(
+    calls.filter((entry) => entry[0] === "resize" || entry[0] === "draw"),
+    [
+      ["resize", 400, 600],
+      ["draw"],
+    ],
+  );
 
   controller.resize(0, 600);
   assert.equal(controller.getState().status, "suspended");
@@ -116,6 +170,7 @@ test("controller mounts explicitly, resizes, suspends, disposes idempotently, an
   controller.dispose();
   controller.dispose();
   assert.equal(controller.getState().status, "disposed");
+  assert.equal(calls.filter((entry) => entry[0] === "releaseSpriteImage").length, 7);
   assert.equal(calls.filter((entry) => entry[0] === "dispose").length, 1);
 
   await controller.init();
@@ -129,6 +184,10 @@ test("controller handles GPU_UNAVAILABLE and disposes late mounts after teardown
     createView: async () => {
       throw new DeguError("GPU_UNAVAILABLE", "No WebGPU adapter");
     },
+    createCamera: async () => createFakeCamera(),
+    loadSheetBytes: async () => createFakeSheetBytes(),
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
   });
 
   await errorController.init();
@@ -141,16 +200,20 @@ test("controller handles GPU_UNAVAILABLE and disposes late mounts after teardown
     canvas: /** @type {HTMLCanvasElement} */ ({}),
     createView: () =>
       new Promise((resolvePromise) => {
-        resolveMount = () =>
+        resolveMount = () => {
+          const mock = createMockView();
           resolvePromise({
-            resize() {},
-            draw() {},
-            drawableSize: () => [600, 900],
+            ...mock,
             dispose() {
               disposedLate += 1;
             },
           });
+        };
       }),
+    createCamera: async () => createFakeCamera(),
+    loadSheetBytes: async () => createFakeSheetBytes(),
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
   });
 
   const pending = raceController.init();
@@ -162,6 +225,69 @@ test("controller handles GPU_UNAVAILABLE and disposes late mounts after teardown
   await pending;
   assert.equal(disposedLate, 1);
   assert.equal(raceController.getState().status, "disposed");
+});
+
+test("SW-I1-04: controller surfaces asset load failure, aborts mid-fetch on dispose, and retries", async () => {
+  let attempt = 0;
+  const calls = [];
+  const loadErrorController = createSpaceWarController({
+    canvas: /** @type {HTMLCanvasElement} */ ({}),
+    createView: async () => createMockView(calls),
+    createCamera: async () => createFakeCamera(),
+    loadSheetBytes: async () => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw new DeguError("TEXTURE_LOAD_FAILED", "HTTP 404 loading planets_sheet.png");
+      }
+      return createFakeSheetBytes();
+    },
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
+  });
+
+  loadErrorController.resize(600, 900);
+  await loadErrorController.init();
+  assert.equal(loadErrorController.getState().status, "error");
+  assert.equal(loadErrorController.getState().error?.code, "TEXTURE_LOAD_FAILED");
+  assert.equal(calls.filter((e) => e[0] === "dispose").length, 1);
+  assert.equal(calls.filter((e) => e[0] === "registerSpriteImage").length, 0);
+
+  await loadErrorController.init();
+  assert.equal(loadErrorController.getState().status, "ready");
+  assert.equal(calls.filter((e) => e[0] === "registerSpriteImage").length, 7);
+
+  let abortedSignal;
+  let resolveFetch;
+  const abortCalls = [];
+  const abortController = createSpaceWarController({
+    canvas: /** @type {HTMLCanvasElement} */ ({}),
+    createView: async () => createMockView(abortCalls),
+    createCamera: async () => createFakeCamera(),
+    loadSheetBytes: (signal) => {
+      abortedSignal = signal;
+      return new Promise((resolvePromise) => {
+        resolveFetch = () => resolvePromise(createFakeSheetBytes());
+      });
+    },
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
+  });
+
+  abortController.resize(600, 900);
+  const pending = abortController.init();
+  // Let createView resolve so loadSheetBytes starts.
+  await Promise.resolve();
+  assert.equal(abortedSignal?.aborted, false);
+
+  abortController.dispose();
+  assert.equal(abortedSignal?.aborted, true);
+  assert.equal(abortController.getState().status, "disposed");
+
+  resolveFetch();
+  await pending;
+  assert.equal(abortCalls.filter((e) => e[0] === "registerSpriteImage").length, 0);
+  assert.equal(abortCalls.filter((e) => e[0] === "draw").length, 0);
+  assert.equal(abortCalls.filter((e) => e[0] === "dispose").length, 1);
 });
 
 test("real @degu-gfx/core createView reports GPU_UNAVAILABLE when navigator.gpu is missing", async () => {

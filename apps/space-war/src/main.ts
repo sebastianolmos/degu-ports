@@ -1,4 +1,4 @@
-import { createView } from "@degu-gfx/core";
+import { createCamera2d, createView } from "@degu-gfx/core";
 import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -215,6 +215,12 @@ function mountApp(): void {
     } else if (code === "SURFACE_ERROR") {
       heading.textContent = messages.errorSurfaceTitle;
       body.textContent = messages.errorSurfaceBody;
+    } else if (code === "TEXTURE_LOAD_FAILED") {
+      heading.textContent = messages.errorTextureLoadTitle;
+      body.textContent = messages.errorTextureLoadBody;
+    } else if (code === "INVALID_TEXTURE") {
+      heading.textContent = messages.errorInvalidTextureTitle;
+      body.textContent = messages.errorInvalidTextureBody;
     } else {
       heading.textContent = messages.errorGenericTitle;
       body.textContent = messages.errorGenericBody;
@@ -342,6 +348,7 @@ function mountApp(): void {
   const controller = createSpaceWarController({
     canvas,
     createView: (target, color) => createView(target, color),
+    createCamera: () => createCamera2d([LOGICAL_WIDTH, LOGICAL_HEIGHT]),
     onStateChange: renderState,
   });
 

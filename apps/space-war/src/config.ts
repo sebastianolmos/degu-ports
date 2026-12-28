@@ -9,7 +9,7 @@ export const LOGICAL_WIDTH = 600;
 export const LOGICAL_HEIGHT = 900;
 export const PROJECT_URL = "https://github.com/sebastianolmos/space_war";
 export const PORTFOLIO_URL = "https://solmos.dev/";
-export const CLEAR_COLOR: readonly [number, number, number, number] = [0.015, 0.02, 0.05, 1];
+export const CLEAR_COLOR: readonly [number, number, number, number] = [0, 0, 0, 1];
 
 export const SPRITE_SHEETS = [
   "BG_nebulae_sheet.png",

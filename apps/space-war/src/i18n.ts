@@ -36,14 +36,18 @@ export interface Messages {
   readonly errorDeviceLostBody: string;
   readonly errorSurfaceTitle: string;
   readonly errorSurfaceBody: string;
+  readonly errorTextureLoadTitle: string;
+  readonly errorTextureLoadBody: string;
+  readonly errorInvalidTextureTitle: string;
+  readonly errorInvalidTextureBody: string;
   readonly errorGenericTitle: string;
   readonly errorGenericBody: string;
 }
 
 const EN: Messages = {
-  htmlTitle: "Space War — WebGPU Integration Probe",
+  htmlTitle: "Space War — WebGPU Port",
   heading: "Space War",
-  subtitle: "WebGPU + DEGU integration probe (no gameplay yet).",
+  subtitle: "Framed 600×900 animated spacefield preview (I1 — no gameplay yet).",
   backToPorts: "All ports",
   projectLink: "Original project",
   languageLabel: "Language",
@@ -80,14 +84,18 @@ const EN: Messages = {
   errorDeviceLostBody: "The GPU context stopped unexpectedly. Retry to mount a fresh view.",
   errorSurfaceTitle: "Canvas surface error",
   errorSurfaceBody: "DEGU could not configure or draw to the WebGPU canvas surface.",
+  errorTextureLoadTitle: "Sprite sheets could not be loaded",
+  errorTextureLoadBody: "One or more PNG sprite sheets failed to download from sprites/. Check your connection or local server and retry.",
+  errorInvalidTextureTitle: "Invalid sprite image data",
+  errorInvalidTextureBody: "DEGU could not decode one of the sprite sheets as a valid PNG image. Verify the assets and retry.",
   errorGenericTitle: "View initialization failed",
   errorGenericBody: "An unexpected error occurred while controlling the WebGPU view.",
 };
 
 const ES: Messages = {
-  htmlTitle: "Space War — Prueba de integración WebGPU",
+  htmlTitle: "Space War — Port WebGPU",
   heading: "Space War",
-  subtitle: "Prueba de integración WebGPU + DEGU (sin jugabilidad todavía).",
+  subtitle: "Vista previa encuadrada 600×900 con fondo espacial animado (I1 — sin jugabilidad todavía).",
   backToPorts: "Todos los ports",
   projectLink: "Proyecto original",
   languageLabel: "Idioma",
@@ -124,6 +132,10 @@ const ES: Messages = {
   errorDeviceLostBody: "El contexto GPU se detuvo inesperadamente. Reintenta para montar una nueva vista.",
   errorSurfaceTitle: "Error en la superficie del canvas",
   errorSurfaceBody: "DEGU no pudo configurar ni dibujar en la superficie WebGPU del canvas.",
+  errorTextureLoadTitle: "No se pudieron cargar las hojas de sprites",
+  errorTextureLoadBody: "Una o más hojas PNG en sprites/ no se pudieron descargar. Revisa la conexión o el servidor local e intenta nuevamente.",
+  errorInvalidTextureTitle: "Datos de imagen de sprite inválidos",
+  errorInvalidTextureBody: "DEGU no pudo decodificar una de las hojas de sprites como PNG válido. Verifica los archivos e intenta nuevamente.",
   errorGenericTitle: "Falló la inicialización de la vista",
   errorGenericBody: "Ocurrió un error inesperado al controlar la vista WebGPU.",
 };
