@@ -849,6 +849,9 @@ test("SW-I5-03 & SW-I5-04: touch detection, responsive CSS/embed contract, and E
 
   const css = await readFile(resolve(appDir, "src/style.css"), "utf8");
   assert.match(css, /canvas\[data-gamepad-visible\]\s*\{[^}]*touch-action:\s*none/s);
+  assert.match(css, /\.overlay\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.overlay\s*>\s*:first-child\s*\{[^}]*margin-top:\s*auto/s);
+  assert.match(css, /\.overlay\s*>\s*:last-child\s*\{[^}]*margin-bottom:\s*auto/s);
   assert.match(css, /\.shell--embed\s+\.stage-wrap\s*\{[^}]*container-type:\s*size/s);
   assert.match(css, /100cqi/);
   assert.match(css, /100cqb/);
@@ -859,6 +862,10 @@ test("SW-I5-03 & SW-I5-04: touch detection, responsive CSS/embed contract, and E
   assert.match(mainTs, /data-gamepad-visible/);
   assert.match(mainTs, /dataset\.action\s*=\s*"touch-controls"/);
   assert.match(mainTs, /embed-enemy-controls/);
+  assert.match(mainTs, /!current\.paused && current\.touchControlsVisible/);
+  assert.match(mainTs, /bindControlButton\(fullscreenButton/);
+  assert.match(mainTs, /bindControlButton\(enemyPresetButton/);
+  assert.match(mainTs, /pauseStateAtPointerDown/);
 
   const en = getMessages("en");
   const es = getMessages("es");
@@ -979,4 +986,124 @@ test("SW-I5-05: DEVICE_LOST / SURFACE_ERROR recovery and 30x controller mount/un
   assert.equal(totalClockDisposes, 30);
   assert.equal(totalInputDisposes, 30);
   assert.equal(totalFrames, totalFramesDisposed);
+});
+
+test("Post-audit regression: pause neutralizes & redraws active gamepad, preserves KeyA, and init teardown cleans late handles & images", async () => {
+  // 1. Pausing while holding both keyboard KeyA and touch joystick+Fire neutralizes touches,
+  // redraws the neutralized gamepad onto the frozen canvas, and keeps KeyA held (COR-02).
+  let drawCalls = 0;
+  const realInput = createFakeTouchInput();
+  const mockView = createVirtualGamepadViewMock({
+    onDraw() {
+      drawCalls += 1;
+    },
+  });
+  const scheduler = createManualScheduler();
+  const controller = createSpaceWarController({
+    canvas: /** @type {HTMLCanvasElement} */ ({}),
+    createView: async () => mockView.view,
+    createCamera: async () => createFakeCamera().camera,
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => realInput,
+    loadSheetBytes: async () => createFakeSheetBytes(),
+    enemyCount: 3,
+    initialTouchControlsVisible: true,
+    random: createScriptedRandom(),
+    scheduleFrame: scheduler.schedule,
+    cancelFrame: scheduler.cancel,
+  });
+
+  controller.resize(600, 900);
+  await controller.init();
+  controller.pushInput({ type: "focus", focused: true });
+  controller.pushInput({ type: "key", code: "KeyA", down: true, repeat: false });
+  controller.pushTouch({ type: "start", id: 1, position: [170, 740] });
+  controller.pushTouch({ type: "start", id: 2, position: [490, 740] });
+  assert.ok(mockView.stats().direction[0] > 0.5);
+  assert.equal(mockView.stats().buttonDown, true);
+
+  const drawsBeforePause = drawCalls;
+  controller.setPaused(true, "manual");
+  assert.equal(controller.getState().paused, true);
+  assert.equal(controller.getState().pauseReason, "manual");
+  assert.deepEqual(mockView.stats().direction, [0, 0]);
+  assert.equal(mockView.stats().buttonDown, false);
+  assert.equal(drawCalls, drawsBeforePause + 1);
+  assert.ok(realInput.stats().heldKeys.includes("KeyA"), "manual pause touch reset must preserve held KeyA");
+
+  // Upgrading blur -> manual pause stays paused cleanly.
+  controller.setPaused(false);
+  controller.setPaused(true, "blur");
+  assert.equal(controller.getState().pauseReason, "blur");
+  controller.setPaused(true, "manual");
+  assert.equal(controller.getState().paused, true);
+  assert.equal(controller.getState().pauseReason, "manual");
+  controller.dispose();
+
+  // 2. DEF-04a: late-resolving TimeStepper / TouchInput are disposed when loadSheetBytes rejects first.
+  let resolveLateClock;
+  let resolveLateInput;
+  const lateClock = createFakeTimeStepper();
+  const lateInput = createFakeTouchInput();
+  const lateMockView = createVirtualGamepadViewMock();
+  const lateController = createSpaceWarController({
+    canvas: /** @type {HTMLCanvasElement} */ ({}),
+    createView: async () => lateMockView.view,
+    createCamera: async () => createFakeCamera().camera,
+    createTimeStepper: () =>
+      new Promise((resolvePromise) => {
+        resolveLateClock = () => resolvePromise(lateClock);
+      }),
+    createInput: () =>
+      new Promise((resolvePromise) => {
+        resolveLateInput = () => resolvePromise(lateInput);
+      }),
+    loadSheetBytes: async () => {
+      throw new DeguError("TEXTURE_LOAD_FAILED", "Immediate 404");
+    },
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
+  });
+
+  lateController.resize(600, 900);
+  await lateController.init();
+  assert.equal(lateController.getState().status, "error");
+  assert.equal(lateMockView.stats().disposeCount, 1);
+
+  resolveLateClock();
+  resolveLateInput();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(lateClock.stats().disposeCount, 1);
+  assert.equal(lateInput.stats().disposeCount, 1);
+
+  // 3. DEF-04b: throwing inside setVirtualGamepad after registerSpriteAtlas explicitly releases all 7 images.
+  const gpFailMock = createVirtualGamepadViewMock();
+  const gpFailView = {
+    ...gpFailMock.view,
+    setVirtualGamepad(cfg) {
+      if (cfg !== null) {
+        throw new DeguError("INVALID_VIRTUAL_GAMEPAD_CONFIG", "Simulated gamepad config error");
+      }
+      gpFailMock.view.setVirtualGamepad(cfg);
+    },
+  };
+  const gpFailController = createSpaceWarController({
+    canvas: /** @type {HTMLCanvasElement} */ ({}),
+    createView: async () => gpFailView,
+    createCamera: async () => createFakeCamera().camera,
+    createTimeStepper: async () => createFakeTimeStepper(),
+    createInput: async () => createFakeTouchInput(),
+    loadSheetBytes: async () => createFakeSheetBytes(),
+    scheduleFrame: () => 1,
+    cancelFrame: () => {},
+  });
+
+  gpFailController.resize(600, 900);
+  await gpFailController.init();
+  assert.equal(gpFailController.getState().status, "error");
+  assert.equal(gpFailController.getState().error?.code, "INVALID_VIRTUAL_GAMEPAD_CONFIG");
+  assert.equal(gpFailMock.stats().registerCount, 7);
+  assert.equal(gpFailMock.stats().releaseCount, 7);
+  assert.equal(gpFailMock.stats().disposeCount, 1);
 });

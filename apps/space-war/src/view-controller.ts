@@ -460,11 +460,14 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
 
     if (paused) {
       if (state.paused) {
-        if (reason === "hidden" && state.pauseReason === "blur") {
+        if (
+          (reason === "hidden" && state.pauseReason === "blur") ||
+          (reason === "manual" && state.pauseReason === "blur")
+        ) {
           emit({
             ...state,
             paused: true,
-            pauseReason: "hidden",
+            pauseReason: reason,
             error: null,
           });
         }
@@ -474,12 +477,48 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       stopLoop();
       activeTimeStepper.setPaused(true);
       activeTimeStepper.reset();
+      if (activeInput) {
+        try {
+          activeInput.resetTouches();
+          syncGamepadAndInput();
+        } catch {
+          // Ignore touch reset after disposal.
+        }
+      }
       emit({
         ...state,
         paused: true,
         pauseReason: reason,
         error: null,
       });
+
+      if (
+        touchControlsVisible &&
+        state.status === "ready" &&
+        activeView &&
+        activeCamera &&
+        activeImages &&
+        activeBackground &&
+        activeEnemies &&
+        activePlayer &&
+        activeEndgame
+      ) {
+        try {
+          drawSceneWithCamera(
+            activeView,
+            activeCamera,
+            activeImages,
+            activeBackground,
+            activeEnemies,
+            activePlayer,
+            activeEndgame,
+            state.phase,
+            state.showHitboxes,
+          );
+        } catch (cause) {
+          failActive(cause);
+        }
+      }
       return;
     }
 
@@ -993,21 +1032,31 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       let timeStepper: TimeStepper | undefined;
       let input: TouchInput | undefined;
       let bytesMap: SheetBytesMap;
+      let initAbortedOrFailed = false;
+
+      const cameraPromise = createCamera().then((result) => {
+        camera = result;
+        return result;
+      });
+      const timeStepperPromise = makeTimeStepper().then((result) => {
+        if (initAbortedOrFailed) {
+          safeDispose(result);
+          return result;
+        }
+        timeStepper = result;
+        return result;
+      });
+      const inputPromise = makeInput().then((result) => {
+        if (initAbortedOrFailed) {
+          safeDispose(result);
+          return result;
+        }
+        input = result;
+        return result;
+      });
+      const bytesPromise = loadSheetBytes(abortController.signal);
 
       try {
-        const cameraPromise = createCamera().then((result) => {
-          camera = result;
-          return result;
-        });
-        const timeStepperPromise = makeTimeStepper().then((result) => {
-          timeStepper = result;
-          return result;
-        });
-        const inputPromise = makeInput().then((result) => {
-          input = result;
-          return result;
-        });
-        const bytesPromise = loadSheetBytes(abortController.signal);
         [camera, timeStepper, input, bytesMap] = await Promise.all([
           cameraPromise,
           timeStepperPromise,
@@ -1015,6 +1064,11 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
           bytesPromise,
         ]);
       } catch (cause) {
+        initAbortedOrFailed = true;
+        void cameraPromise.catch(() => {});
+        void timeStepperPromise.catch(() => {});
+        void inputPromise.catch(() => {});
+        void bytesPromise.catch(() => {});
         teardownResources(mounted, undefined, timeStepper, input);
         if (currentGeneration !== generation || abortController.signal.aborted) return;
         activeAbort = undefined;
@@ -1036,11 +1090,12 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
       }
 
       if (currentGeneration !== generation || abortController.signal.aborted) {
+        initAbortedOrFailed = true;
         teardownResources(mounted, undefined, timeStepper, input);
         return;
       }
 
-      let images: SpriteImageMap;
+      let images: SpriteImageMap | undefined;
       try {
         timeStepper.setMode("fixed");
         timeStepper.setPaused(false);
@@ -1049,7 +1104,7 @@ export function createSpaceWarController(options: SpaceWarControllerOptions): Sp
         mounted.setVirtualGamepad(SPACE_WAR_GAMEPAD_CONFIG);
         mounted.setVirtualGamepadVisible(touchControlsVisible);
       } catch (cause) {
-        teardownResources(mounted, undefined, timeStepper, input);
+        teardownResources(mounted, images, timeStepper, input);
         if (currentGeneration !== generation || abortController.signal.aborted) return;
         activeAbort = undefined;
         emit({

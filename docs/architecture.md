@@ -43,7 +43,7 @@ npm 12 defaults `allow-remote` to `none`. Installing the release URL on npm 12+ 
 | Surface | URL / Path | Behavior |
 | --- | --- | --- |
 | Monorepo landing | `/` (`dist/index.html`) | Minimal static HTML with relative link `./space-war/`. Never imports game JS or Wasm. |
-| Space War standalone | `https://play.solmos.dev/space-war/` (`dist/space-war/`) | Shows title, navigation back to `../`, link to the original repository, language toggle, explicit WebGPU init/retry/dispose controls, and viewport metrics. |
+| Space War standalone | `https://play.solmos.dev/space-war/` (`dist/space-war/`) | Shows title, navigation back to `../`, link to the original repository, language toggle, explicit WebGPU init/retry/dispose controls, gameplay controls (pause, restart, hitboxes, enemy count `N`, optional touch controls), and viewport metrics. |
 | Space War embedded | `https://play.solmos.dev/space-war/?embed=1` | Hides top navigation and side panel, fits the `600×900` logical frame inside the iframe viewport, and exposes a fullscreen toggle with graceful fallback feedback. |
 | Language selection | `?lang=es` or `?lang=en` | Sets `document.documentElement.lang` and selects Spanish or English UI copy. Unknown or omitted values fall back to `navigator.language` (`es*` -> `es`, otherwise `en`). |
 | Trailing slash | `/space-war` -> `301` `/space-war/` | Required so relative asset paths (`./assets/...`, `./sprites/...`) resolve correctly. Query parameters are preserved on redirect. |
@@ -68,19 +68,20 @@ Unrelated files or sibling app directories inside `dist/` are never deleted.
 | `degu-ports` (`apps/*`) | Browser port applications, game logic, localized UI, embed/standalone shells, packaging, and integration tests. |
 | `solmos.dev` (Hugo portfolio) | Project writeups and on-demand iframe embedding of `play.solmos.dev/<port>/` (never eagerly imports game bundles). |
 
-## Integration probe lifecycle (`apps/space-war`)
+## Runtime lifecycle (`apps/space-war`)
 
-Current code implements only the web integration shell (no gameplay):
+The Space War browser port implements the full playable loop on top of the web integration shell:
 
-- Responsive `600×900` logical frame (`aspect-ratio: 2 / 3`) converted to physical pixels using `devicePixelRatio`.
-- Explicit initialization via user action (module import never mounts WebGPU or creates a view).
-- Actionable localized error state for `GPU_UNAVAILABLE` (plus `DEVICE_LOST`, `SURFACE_ERROR`, and fallback errors) with retry support.
-- `ResizeObserver` and `window.resize` updates with zero-size suspension.
-- Idempotent `dispose()` (including late-mount cancellation if disposed while `createView()` is pending) and `pagehide` teardown.
+- Responsive `600×900` logical frame (`aspect-ratio: 2 / 3`) framed via `Camera2d` + `setSceneClip` and converted to physical pixels using `devicePixelRatio`.
+- Explicit initialization via user action (module import never mounts WebGPU or creates a view) with single-upload registration of the 7 original sprite sheets.
+- Fixed `60 Hz` `TimeStepper` simulation, keyboard + optional multi-contact `VirtualGamepad` touch controls, collider overlays, linear-RGB group grayscale endgames, and zero-reload restart.
+- Actionable localized error states for `GPU_UNAVAILABLE`, `DEVICE_LOST`, `SURFACE_ERROR`, `TEXTURE_LOAD_FAILED`, `INVALID_TEXTURE`, and fallback errors with retry support.
+- `ResizeObserver`, `window.resize`, `visibilitychange`, `blur`, and zero-size suspension/auto-pause.
+- Idempotent `dispose()` (including late-mount cancellation if disposed while `createView()` or asset loading is pending) and `pagehide` teardown.
 
 ## Documentation and assets
 
-- `apps/space-war/docs/` is reserved for the post-bootstrap audit of the original `space_war` repository.
+- `apps/space-war/docs/` holds the Space War audit reference, verification matrix, and five-increment roadmap.
 - Asset licensing for the seven sprite sheets under `apps/space-war/public/sprites/` (`BG_nebulae_sheet.png`, `enemies_sheet.png`, `gameover_sheet.png`, `planets_sheet.png`, `playerSheet.png`, `stars_sheet.png`, `win_sheet.png`) is **TBD**. Do not invent or assign redistribution permissions here until confirmed by the author.
 
 ## Future migration to npm registry

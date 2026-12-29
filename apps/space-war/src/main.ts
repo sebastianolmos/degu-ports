@@ -353,6 +353,7 @@ function mountApp(): void {
 
   let lastCssSize: readonly [number, number] = [0, 0];
   let previousTouchVisible = defaultTouchControls;
+  let previousPaused = false;
 
   function startAndFocus(): void {
     inputHost.syncSize();
@@ -508,11 +509,15 @@ function mountApp(): void {
       delete shell.dataset.errorCode;
     }
 
-    if (previousTouchVisible && !state.touchControlsVisible) {
+    if ((previousTouchVisible && !state.touchControlsVisible) || (!previousPaused && state.paused)) {
       inputHost.releaseTouches();
     }
     previousTouchVisible = state.touchControlsVisible;
-    canvas.toggleAttribute("data-gamepad-visible", mounted && state.touchControlsVisible);
+    previousPaused = state.paused;
+    canvas.toggleAttribute(
+      "data-gamepad-visible",
+      mounted && !state.paused && state.touchControlsVisible,
+    );
 
     initButton.disabled = state.status === "initializing" || mounted;
     initButton.textContent = state.status === "error" ? messages.retryButton : messages.initButton;
@@ -534,15 +539,15 @@ function mountApp(): void {
           statusValue.textContent = messages.statusInitializing;
           break;
         case "ready":
-          if (state.phase === "victory") {
+          if (state.paused) {
+            statusValue.textContent = messages.statusPaused;
+            statusValue.className = "status-suspended";
+          } else if (state.phase === "victory") {
             statusValue.textContent = messages.statusVictory;
             statusValue.className = "status-ready";
           } else if (state.phase === "defeat") {
             statusValue.textContent = messages.statusDefeat;
             statusValue.className = "status-error";
-          } else if (state.paused) {
-            statusValue.textContent = messages.statusPaused;
-            statusValue.className = "status-suspended";
           } else {
             statusValue.textContent = messages.statusReady;
             statusValue.className = "status-ready";
@@ -660,7 +665,7 @@ function mountApp(): void {
     },
     isTouchEnabled: () => {
       const current = controller.getState();
-      return current.status === "ready" && current.touchControlsVisible;
+      return current.status === "ready" && !current.paused && current.touchControlsVisible;
     },
     onEscapeFocusExit: () => {
       if (!pauseButton.disabled) {
@@ -718,12 +723,37 @@ function mountApp(): void {
     }
   });
 
-  enemyPresetButton?.addEventListener("click", () => {
-    if (enemyCountInput) {
-      enemyCountInput.value = String(QUICK_ENEMY_COUNT);
-    }
-    applyEnemyCountFromValue(QUICK_ENEMY_COUNT);
-  });
+  function bindControlButton(button: HTMLButtonElement, onActivate: () => void): void {
+    let wasRunningBeforeTap: boolean | null = null;
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+    button.addEventListener("pointerdown", () => {
+      const current = controller.getState();
+      wasRunningBeforeTap = current.status === "ready" && !current.paused;
+    });
+    button.addEventListener("pointercancel", () => {
+      wasRunningBeforeTap = null;
+    });
+    button.addEventListener("click", () => {
+      const shouldRestorePlay = wasRunningBeforeTap === true;
+      wasRunningBeforeTap = null;
+      onActivate();
+      const after = controller.getState();
+      if (shouldRestorePlay && after.status === "ready" && after.paused && after.pauseReason === "blur") {
+        resumePlay();
+      }
+    });
+  }
+
+  if (enemyPresetButton) {
+    bindControlButton(enemyPresetButton, () => {
+      if (enemyCountInput) {
+        enemyCountInput.value = String(QUICK_ENEMY_COUNT);
+      }
+      applyEnemyCountFromValue(QUICK_ENEMY_COUNT);
+    });
+  }
 
   initButton.addEventListener("click", () => {
     if (enemyCountFeedback && enemyCountInput?.getAttribute("aria-invalid") !== "true") {
@@ -732,29 +762,33 @@ function mountApp(): void {
     startAndFocus();
   });
 
-  // Prevent mouse click from blurring the canvas and triggering auto-pause before click toggles state.
+  // Prevent mouse click or pre-click mobile blur from flipping pause state before click runs.
+  let pauseStateAtPointerDown: boolean | null = null;
   pauseButton.addEventListener("mousedown", (event) => {
     event.preventDefault();
   });
+  pauseButton.addEventListener("pointerdown", () => {
+    pauseStateAtPointerDown = controller.getState().paused;
+  });
+  pauseButton.addEventListener("pointercancel", () => {
+    pauseStateAtPointerDown = null;
+  });
   pauseButton.addEventListener("click", () => {
-    if (controller.getState().paused) {
+    const wasPaused = pauseStateAtPointerDown ?? controller.getState().paused;
+    pauseStateAtPointerDown = null;
+    if (wasPaused) {
       resumePlay();
     } else {
+      inputHost.releaseTouches();
       controller.setPaused(true, "manual");
     }
   });
 
-  hitboxesButton.addEventListener("mousedown", (event) => {
-    event.preventDefault();
-  });
-  hitboxesButton.addEventListener("click", () => {
+  bindControlButton(hitboxesButton, () => {
     controller.toggleHitboxes();
   });
 
-  touchButton.addEventListener("mousedown", (event) => {
-    event.preventDefault();
-  });
-  touchButton.addEventListener("click", () => {
+  bindControlButton(touchButton, () => {
     const nextVisible = !controller.getState().touchControlsVisible;
     if (!nextVisible) {
       inputHost.releaseTouches();
@@ -776,7 +810,7 @@ function mountApp(): void {
 
   if (fullscreenButton && embedFeedback) {
     const feedbackEl = embedFeedback;
-    fullscreenButton.addEventListener("click", () => {
+    bindControlButton(fullscreenButton, () => {
       feedbackEl.hidden = true;
       if (document.fullscreenElement === fullscreenTarget) {
         void document.exitFullscreen().catch(() => {

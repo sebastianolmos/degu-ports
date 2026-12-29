@@ -68,6 +68,7 @@ function httpGet(port, rawPath) {
 test("landing page links relatively to ./space-war/ and does not import the game", async () => {
   const html = await readFile(resolve(distDir, "index.html"), "utf8");
   assert.match(html, /href="\.\/space-war\/"/);
+  assert.doesNotMatch(html, /WebGPU integration probe/i);
   assert.doesNotMatch(html, /<script\b/i);
   assert.doesNotMatch(html, /\.wasm/i);
   assert.doesNotMatch(html, /assets\//i);
