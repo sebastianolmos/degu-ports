@@ -10,6 +10,7 @@ const repoRoot = resolve(import.meta.dirname, "..");
 const distDir = resolve(repoRoot, "dist");
 const gameDistDir = resolve(distDir, "space-war");
 const sourceSpritesDir = resolve(repoRoot, "apps/space-war/public/sprites");
+const sourceFaviconPath = resolve(repoRoot, "landing/favicon.svg");
 
 const EXPECTED_SPRITES = [
   "BG_nebulae_sheet.png",
@@ -68,10 +69,15 @@ function httpGet(port, rawPath) {
 test("landing page links relatively to ./space-war/ and does not import the game", async () => {
   const html = await readFile(resolve(distDir, "index.html"), "utf8");
   assert.match(html, /href="\.\/space-war\/"/);
+  assert.match(html, /<link[^>]+rel="icon"[^>]+href="\.\/favicon\.svg"/);
   assert.doesNotMatch(html, /WebGPU integration probe/i);
   assert.doesNotMatch(html, /<script\b/i);
   assert.doesNotMatch(html, /\.wasm/i);
   assert.doesNotMatch(html, /assets\//i);
+
+  const sourceFaviconHash = sha256(await readFile(sourceFaviconPath));
+  const distFaviconHash = sha256(await readFile(resolve(distDir, "favicon.svg")));
+  assert.equal(distFaviconHash, sourceFaviconHash);
 });
 
 test("space-war production build contains relative HTML, JS, CSS, one Wasm, and exact sprites", async () => {
@@ -89,6 +95,11 @@ test("space-war production build contains relative HTML, JS, CSS, one Wasm, and 
     const assetPath = resolve(gameDistDir, ref);
     await readFile(assetPath);
   }
+
+  assert.match(html, /<link[^>]+rel="icon"[^>]+href="\.\/favicon\.svg"/);
+  const sourceFaviconHash = sha256(await readFile(sourceFaviconPath));
+  const gameFaviconHash = sha256(await readFile(resolve(gameDistDir, "favicon.svg")));
+  assert.equal(gameFaviconHash, sourceFaviconHash);
 
   const allFiles = await listFilesRecursive(gameDistDir);
   const wasmFiles = allFiles.filter((file) => file.endsWith(".wasm"));
@@ -164,6 +175,14 @@ test("preview server enforces trailing slash, serves Wasm/PNG MIME types, and bl
     const spriteRes = await httpGet(port, "/space-war/sprites/playerSheet.png");
     assert.equal(spriteRes.status, 200);
     assert.equal(spriteRes.headers["content-type"], "image/png");
+
+    const rootFaviconRes = await httpGet(port, "/favicon.svg");
+    assert.equal(rootFaviconRes.status, 200);
+    assert.equal(rootFaviconRes.headers["content-type"], "image/svg+xml");
+
+    const gameFaviconRes = await httpGet(port, "/space-war/favicon.svg");
+    assert.equal(gameFaviconRes.status, 200);
+    assert.equal(gameFaviconRes.headers["content-type"], "image/svg+xml");
 
     const traversal = await httpGet(port, "/../../package.json");
     assert.ok(traversal.status === 403 || traversal.status === 404);

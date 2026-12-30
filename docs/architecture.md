@@ -69,9 +69,18 @@ There is a single `package-lock.json` at the repository root. Workspaces are sco
 `npm run build` executes `scripts/build.mjs`:
 
 1. Runs Vite build for `@degu-ports/space-war`, writing to `dist/space-war/` with `emptyOutDir: true` scoped strictly to that subdirectory.
-2. Ensures `dist/` exists and copies `landing/index.html` to `dist/index.html`.
+2. Ensures `dist/` exists and copies `landing/index.html` and `landing/favicon.svg` to `dist/`.
 
 Unrelated files or sibling app directories inside `dist/` are never deleted.
+
+## Deployment (`play.solmos.dev`)
+
+Production publishing runs through GitHub Actions in `.github/workflows/pages.yml` using GitHub Pages (`Settings → Pages → Build and deployment → Source → GitHub Actions`) with the custom domain `play.solmos.dev` (`CNAME` `play` → `sebastianolmos.github.io`, with `Enforce HTTPS` enabled so WebGPU runs in a secure context).
+
+- **Pull requests and non-`main` runs (`check` job):** Install with `npm ci` on the Node version pinned in `.nvmrc`, then run `npm run typecheck`, `npm run build`, and `npm test` (build runs before tests because `tests/dist.test.mjs` validates `dist/`), followed by a generic static check confirming `dist/index.html` and `dist/<slug>/index.html` exist for every app under `apps/*/`. Pull requests never deploy.
+- **Pushes to `main` and manual `workflow_dispatch` on `main` (`deploy` job):** Upload the verified `dist/` tree via `actions/upload-pages-artifact` and publish it to the `github-pages` environment via `actions/deploy-pages` under a serialized `pages` concurrency group (`cancel-in-progress: false`).
+- **Custom domain management:** With GitHub Actions as the Pages source, `play.solmos.dev` is managed in repository Pages settings rather than via a committed `CNAME` file in `dist/`.
+- **Adding new ports incrementally:** Create `apps/<slug>/` (`base: "./"`, `outDir: "../../dist/<slug>"`), register its workspace build in `scripts/build.mjs`, add a relative `./<slug>/` link in `landing/index.html`, and extend `package.json` (`test`) and `tests/dist.test.mjs` for the new port. Merging to `main` automatically validates and republishes the full `dist/` tree without editing `.github/workflows/pages.yml`.
 
 ## Responsibility split
 

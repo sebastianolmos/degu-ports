@@ -8,6 +8,8 @@ const repoRoot = resolve(scriptsDir, "..");
 const distDir = resolve(repoRoot, "dist");
 const landingSource = resolve(repoRoot, "landing/index.html");
 const landingTarget = resolve(distDir, "index.html");
+const faviconSource = resolve(repoRoot, "landing/favicon.svg");
+const faviconTarget = resolve(distDir, "favicon.svg");
 
 function runNpmBuild(workspace) {
   return new Promise((resolvePromise, rejectPromise) => {
@@ -33,4 +35,5 @@ function runNpmBuild(workspace) {
 await runNpmBuild("@degu-ports/space-war");
 await mkdir(distDir, { recursive: true });
 await copyFile(landingSource, landingTarget);
-console.log("Updated dist/index.html and dist/space-war/ without clearing unrelated files in dist/.");
+await copyFile(faviconSource, faviconTarget);
+console.log("Updated dist/index.html, dist/favicon.svg, and dist/space-war/ without clearing unrelated files in dist/.");
