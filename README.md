@@ -15,13 +15,13 @@ The educational gallery remains in the DEGU repository, the Hugo portfolio remai
 
 - Node.js `24` for CI (`.nvmrc` is set to `24`; `engines.node` requires `>=24.0.0`).
 - On Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
-- While `@degu-gfx/core` is installed from a direct GitHub release tarball URL, npm 12+ requires opting in per command:
+- Install dependencies cleanly from the public npm registry (`@degu-gfx/core@0.1.0`, exact pin):
 
 ```bash
-npm ci --allow-remote=root
+npm ci
 ```
 
-On npm 10/11 (including standard Node 24 bundles), `npm ci` runs without that flag. Do not commit `.tgz` archives or disable integrity checks.
+Do not commit `.tgz` archives or disable integrity checks.
 
 ## Commands
 

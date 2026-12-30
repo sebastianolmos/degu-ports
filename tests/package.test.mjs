@@ -5,10 +5,11 @@ import test from "node:test";
 
 const repoRoot = resolve(import.meta.dirname, "..");
 const appDir = resolve(repoRoot, "apps/space-war");
-const expectedPackageUrl =
-  "https://github.com/sebastianolmos/degu/releases/download/v0.1.0-rc.1/degu-gfx-core-0.1.0-rc.1.tgz";
+const expectedVersion = "0.1.0";
+const expectedResolvedUrl =
+  "https://registry.npmjs.org/@degu-gfx/core/-/core-0.1.0.tgz";
 const expectedIntegrity =
-  "sha512-MwpUrgdRSYM+z65XRhz3kAySPsDvKtQx6SmDPh3X+N0PCR044akDooXdteGA8ESr4bVYcXgnE+CtQQYZMx1BTg==";
+  "sha512-OXLzYyMdmwwB8tPvcP1OsQRi5LooG4qJLPzRxoztVfogVsa1MiFb8m6kCUf01Cl+16qmhfHSo3MRkmz5OBw0zQ==";
 
 async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, "utf8"));
@@ -49,16 +50,40 @@ test("root and workspace package contracts are pinned and isolated", async () =>
   assert.equal(appPkg.private, true);
   assert.equal(appPkg.type, "module");
   assert.equal(appPkg.name, "@degu-ports/space-war");
-  assert.equal(appPkg.dependencies?.["@degu-gfx/core"], expectedPackageUrl);
+  assert.equal(appPkg.dependencies?.["@degu-gfx/core"], expectedVersion);
+  assert.match(
+    appPkg.dependencies?.["@degu-gfx/core"] ?? "",
+    /^\d+\.\d+\.\d+$/,
+    "runtime dependency @degu-gfx/core must be an exact published version",
+  );
 });
 
-test("single root lockfile locks @degu-gfx/core to verified URL and integrity", async () => {
+test("single root lockfile locks @degu-gfx/core to npm registry version and integrity", async () => {
   const lockfile = await readJson(resolve(repoRoot, "package-lock.json"));
+  const workspaceEntry = lockfile.packages?.["apps/space-war"];
+  assert.equal(workspaceEntry?.dependencies?.["@degu-gfx/core"], expectedVersion);
+
   const pkgEntry = lockfile.packages?.["node_modules/@degu-gfx/core"];
   assert.ok(pkgEntry, "node_modules/@degu-gfx/core entry missing in root package-lock.json");
-  assert.equal(pkgEntry.version, "0.1.0-rc.1");
-  assert.equal(pkgEntry.resolved, expectedPackageUrl);
+  assert.equal(pkgEntry.version, expectedVersion);
+  assert.equal(pkgEntry.resolved, expectedResolvedUrl);
   assert.equal(pkgEntry.integrity, expectedIntegrity);
+
+  for (const [pkgPath, entry] of Object.entries(lockfile.packages ?? {})) {
+    const resolved = entry?.resolved;
+    if (typeof resolved === "string") {
+      assert.doesNotMatch(
+        resolved,
+        /github\.com\/sebastianolmos\/degu\/releases\/download|0\.1\.0-rc\.1/i,
+        `stale RC tarball reference in lockfile entry ${pkgPath}: ${resolved}`,
+      );
+    }
+  }
+
+  const installedPkg = await readJson(resolve(repoRoot, "node_modules/@degu-gfx/core/package.json"));
+  assert.equal(installedPkg.name, "@degu-gfx/core");
+  assert.equal(installedPkg.version, expectedVersion);
+  assert.equal(installedPkg.license, "MIT");
 
   await assert.rejects(() => readFile(resolve(appDir, "package-lock.json")));
 });

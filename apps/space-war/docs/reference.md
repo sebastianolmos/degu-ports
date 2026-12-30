@@ -19,7 +19,9 @@ Related documents:
 | `degu-ports` | Target port workspace (read/write docs only) | `2ff317733abaf523b1d9666dfc6614f540ed4d25` | Clean (`git status --short` empty; 0 untracked) |
 | [`sebastianolmos/space_war`](https://github.com/sebastianolmos/space_war/tree/d33210c8d4358f22b9457c5f27e60221b65a9b8f) | Read-only original project | `d33210c8d4358f22b9457c5f27e60221b65a9b8f` | Tracked tree matches `git ls-tree -r --name-only` exactly (21 tracked files); 2 local untracked files (`AUDITORIA_P1_SPACE_WAR.md`, `tarea1.pdf`) |
 | [`sebastianolmos/degu`](https://github.com/sebastianolmos/degu/tree/1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7) | Read-only DEGU source matching RC | `1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7` | Clean (`git status --short` empty; 346 tracked files, 0 untracked) |
-| `@degu-gfx/core` (installed in `apps/space-war`) | Public TypeScript/Wasm WebGPU facade | `0.1.0-rc.1` (77 top-level `export` declarations matching `packages/core/src/index.ts`) | SHA-256 `5b4e7068fc461f18ab994572ca2040212897c2a787833b2a8bba117926f4eb75`; Lockfile SHA-512 verified |
+| `@degu-gfx/core` (installed at audit) | Public TypeScript/Wasm WebGPU facade | `0.1.0-rc.1` (77 top-level `export` declarations matching `packages/core/src/index.ts`) | SHA-256 `5b4e7068fc461f18ab994572ca2040212897c2a787833b2a8bba117926f4eb75`; Lockfile SHA-512 verified |
+
+> **Current runtime pin note:** The historical audit below was recorded against `@degu-gfx/core@0.1.0-rc.1`. The active dependency in `apps/space-war/package.json` and root `package-lock.json` is now exact `@degu-gfx/core@0.1.0` from the public npm registry (same public TypeScript facade; see [architecture.md](../../../docs/architecture.md)).
 
 ### 1.2 Evidence Separation and Execution Limits
 

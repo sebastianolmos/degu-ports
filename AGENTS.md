@@ -16,7 +16,7 @@ This repository hosts standalone browser ports of `solmos.dev` projects built wi
 
 Use `npm.cmd` on Windows PowerShell if `npm.ps1` is blocked.
 
-- Install: `npm ci` (on npm 12+ while `@degu-gfx/core` uses a release URL: `npm ci --allow-remote=root`)
+- Install: `npm ci`
 - Dev: `npm run dev`
 - Typecheck: `npm run typecheck`
 - Test: `npm test`

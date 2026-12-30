@@ -9,20 +9,38 @@
 | Repository | Purpose | Commit SHA |
 | --- | --- | --- |
 | `sebastianolmos/space_war` | Original Space War project and sprite sheets | `d33210c8d4358f22b9457c5f27e60221b65a9b8f` |
-| `sebastianolmos/degu` | DEGU source matching `@degu-gfx/core@0.1.0-rc.1` | `1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7` |
+| `sebastianolmos/degu` | Historical DEGU audit source matching `@degu-gfx/core@0.1.0-rc.1` | `1d209970ce19ec1402ea7ca8bf137fc8fbe7a1b7` |
 
 ### Runtime SDK (`apps/space-war`)
 
 | Field | Value |
 | --- | --- |
 | Package | `@degu-gfx/core` |
-| Version | `0.1.0-rc.1` |
+| Version | `0.1.0` (exact pin, no range prefix) |
+| Source | Public npm registry (`https://www.npmjs.com/package/@degu-gfx/core`) |
 | License (package metadata) | `MIT` |
-| Release URL | `https://github.com/sebastianolmos/degu/releases/download/v0.1.0-rc.1/degu-gfx-core-0.1.0-rc.1.tgz` |
-| Verified SHA-256 | `5b4e7068fc461f18ab994572ca2040212897c2a787833b2a8bba117926f4eb75` |
-| Lockfile integrity (SHA-512) | `sha512-MwpUrgdRSYM+z65XRhz3kAySPsDvKtQx6SmDPh3X+N0PCR044akDooXdteGA8ESr4bVYcXgnE+CtQQYZMx1BTg==` |
+| Resolved registry tarball | `https://registry.npmjs.org/@degu-gfx/core/-/core-0.1.0.tgz` |
+| Registry shasum (SHA-1) | `77638a185b1629314d8eee7e375e828a5cd2321a` |
+| Lockfile integrity (SHA-512) | `sha512-OXLzYyMdmwwB8tPvcP1OsQRi5LooG4qJLPzRxoztVfogVsa1MiFb8m6kCUf01Cl+16qmhfHSo3MRkmz5OBw0zQ==` |
 
-The tarball is never committed to Git. Verification checks the downloaded archive bytes with SHA-256 before trusting the lockfile entry's SHA-512 integrity.
+Tarballs are never committed to Git, and integrity checks are never disabled. No dependency in `package.json` or `package-lock.json` points to the historical GitHub Releases prerelease tarball.
+
+### Historical RC baseline (preserved evidence)
+
+Before migrating to `@degu-gfx/core@0.1.0` on the public npm registry, Space War increments `I1`–`I5` were built and verified against the historical prerelease (retained on GitHub Releases for provenance):
+
+| Field | RC Value (`0.1.0-rc.1`) |
+| --- | --- |
+| Release URL | `https://github.com/sebastianolmos/degu/releases/download/v0.1.0-rc.1/degu-gfx-core-0.1.0-rc.1.tgz` |
+| Verified tarball SHA-256 | `5b4e7068fc461f18ab994572ca2040212897c2a787833b2a8bba117926f4eb75` |
+| Lockfile integrity (SHA-512) | `sha512-MwpUrgdRSYM+z65XRhz3kAySPsDvKtQx6SmDPh3X+N0PCR044akDooXdteGA8ESr4bVYcXgnE+CtQQYZMx1BTg==` |
+| Baseline commit (`degu-ports`) | `6226c63` (`51/51` automated tests passing, `typecheck` clean) |
+| RC `dist/index.html` | `2,432` bytes (`sha256: b00070929b752b5479551c6dfb5729eecdaecb00d1639f9f3f83da3ce4ed2452`) |
+| RC `dist/space-war/index.html` | `409` bytes (`sha256: 03bbc4f8db44ecebdb6de3b80718a08e2fb18aa6c57bf4275a455d70fbc56cb2`) |
+| RC `dist/space-war/assets/index-DZM0OnqG.js` | `80,652` bytes (`sha256: 4780cce4b9adc9bffc61c35ceae4cd7f38fbfff94c5b93f926db075e3d36998f`) |
+| RC `dist/space-war/assets/degu_web-DRYY5zvo.js` | `53,621` bytes (`sha256: e59e4bfafded61ad2c285030799371351cddad06b9a6fd0a7ac617bcd421dabd`) |
+| RC `dist/space-war/assets/degu_web_bg-DWuOnQSd.wasm` | `5,896,526` bytes (`sha256: 9ce26e6bbb78f27b0ee0b7bfa11a447828d1a08d2d2009c10c4af820c94de79a`) |
+| RC `dist/space-war/assets/index-CIlGoLKA.css` | `6,361` bytes (`sha256: 49d96e73860498a94f35d36e38efd370229358a67d8df431a6662ce7d646e195`) |
 
 ### Tooling pins
 
@@ -32,11 +50,7 @@ The tarball is never committed to Git. Verification checks the downloaded archiv
 | `typescript` | `5.9.3` |
 | `vite` | `7.3.8` |
 
-There is a single `package-lock.json` at the repository root. Workspaces are scoped to `["apps/*"]`. Root `package.json` declares no runtime dependencies; each app declares `@degu-gfx/core` directly.
-
-### npm 12 remote URL note
-
-npm 12 defaults `allow-remote` to `none`. Installing the release URL on npm 12+ requires opting in explicitly via `npm ci --allow-remote=root` (allowing only URLs declared directly in project `package.json` files). No `.npmrc` overrides or disabled integrity checks are committed.
+There is a single `package-lock.json` at the repository root. Workspaces are scoped to `["apps/*"]`. Root `package.json` declares no runtime dependencies; each app declares `@degu-gfx/core` directly. Because all dependencies resolve from the public npm registry, `npm ci` runs on npm 10–12+ without `--allow-remote=root` or `.npmrc` overrides.
 
 ## Route and mode contract
 
@@ -84,11 +98,11 @@ The Space War browser port implements the full playable loop on top of the web i
 - `apps/space-war/docs/` holds the Space War audit reference, verification matrix, and five-increment roadmap.
 - Asset licensing for the seven sprite sheets under `apps/space-war/public/sprites/` (`BG_nebulae_sheet.png`, `enemies_sheet.png`, `gameover_sheet.png`, `planets_sheet.png`, `playerSheet.png`, `stars_sheet.png`, `win_sheet.png`) is **TBD**. Do not invent or assign redistribution permissions here until confirmed by the author.
 
-## Future migration to npm registry
+## Migration from RC tarball to npm registry (completed)
 
-When `@degu-gfx/core` is published to npm:
+`@degu-ports/space-war` migrated from the `v0.1.0-rc.1` GitHub Releases tarball to exact `@degu-gfx/core` `0.1.0` on the public npm registry:
 
-1. Replace the tarball URL in `apps/space-war/package.json` with the exact published version (e.g. `"0.1.0"` — no range prefix unless explicitly decided).
-2. Regenerate the root `package-lock.json` via `npm install` and verify the resolved registry URL and integrity hash.
-3. Update `tests/package.test.mjs` and this document to reference the exact npm version and remove the temporary `--allow-remote=root` note once no remote URL dependencies remain.
-4. Keep `apps/space-war/src/` unchanged unless public `@degu-gfx/core` API changes require updates.
+1. Replaced the tarball URL in `apps/space-war/package.json` with exact `"0.1.0"`.
+2. Regenerated the single root `package-lock.json` and verified `version`, `resolved`, and SHA-512 `integrity` against the registry.
+3. Updated `tests/package.test.mjs`, `docs/architecture.md`, `README.md`, and `AGENTS.md` to enforce the registry pin and remove the temporary `--allow-remote=root` workaround while preserving the historical RC evidence above.
+4. Kept `apps/space-war/src/` unchanged (the public TypeScript facade surface remained identical between `0.1.0-rc.1` and `0.1.0`).
